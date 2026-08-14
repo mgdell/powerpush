@@ -1,0 +1,64 @@
+/* Pod2WP admin screen styles */
+
+.pod2wp-show-panel {
+	margin: 16px 0;
+	padding: 16px 20px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.pod2wp-show-panel__header {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin-bottom: 8px;
+}
+
+.pod2wp-show-panel__header .pod2wp-show-name {
+	font-size: 1.1em;
+	font-weight: 600;
+}
+
+.pod2wp-remove-show {
+	color: #b32d2e;
+	white-space: nowrap;
+}
+
+.pod2wp-post-type-name-row {
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px solid #f0f0f1;
+}
+
+.pod2wp-show-actions .spinner.is-active {
+	visibility: visible;
+	display: inline-block;
+}
+
+.pod2wp-preview-list {
+	margin: 0;
+	list-style: disc;
+	padding-left: 20px;
+}
+
+.pod2wp-preview-list li {
+	margin-bottom: 6px;
+}
+
+.pod2wp-preview-meta {
+	color: #666;
+}
+
+.pod2wp-error {
+	color: #b32d2e;
+}
+
+.pod2wp-results {
+	margin-top: 12px;
+}
+
+.pod2wp-stats {
+	margin-top: 12px;
+	max-width: 420px;
+}
