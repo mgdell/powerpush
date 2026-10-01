@@ -4,7 +4,7 @@ Tags: podcast, rss, episodes, hls, proof-of-concept
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 0.7.3
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,13 +40,17 @@ When a show's destination is a custom post type, its archive page — `yoursite.
 
 For each feed item: title, publication date, description/show notes, GUID, main enclosure URL + MIME type, episode artwork (falling back to podcast artwork), episode/season numbers, episode type, duration, explicit rating, transcript URLs, chapters URL, and Podcasting 2.0 alternate enclosures (e.g. an HLS `.m3u8` stream or a direct MP4).
 
+= Display options =
+
+The Settings page has a global "Display options" switch for each of the four namespace-driven front-end features below (transcript links, chapters link, funding button, subscribe links row) — all on by default. These are display-only switches: the data itself is still parsed and stored on every sync regardless, so turning a switch back on later doesn't require re-syncing.
+
 = Subscribe links (RawVoice namespace) =
 
-Feeds that include a channel-level `<rawvoice:subscribe>` tag (common on Blubrry-hosted feeds) advertise subscribe links as *attributes* on that one element — e.g. `feed`, `itunes`, `spotify`, `android`, `email`, `deezer`, `iheartradio`, `pcindex`. Since this is podcast-wide info rather than per-episode, Pod2WP parses it once per sync and stores it per show (`pod2wp_subscribe_links`, keyed by show ID) rather than duplicating it into every post's meta. The `[pod2wp_episode]` shortcode then renders a "Subscribe:" row of links on every imported episode, resolved via that post's own show. Unrecognized platform attributes still render (using a title-cased version of the attribute name) rather than being silently dropped.
+Feeds that include a channel-level `<rawvoice:subscribe>` tag (common on Blubrry-hosted feeds) advertise subscribe links as *attributes* on that one element — e.g. `feed`, `itunes`, `spotify`, `android`, `email`, `deezer`, `iheartradio`, `pcindex`. Since this is podcast-wide info rather than per-episode, Pod2WP parses it once per sync and stores it per show (`pod2wp_subscribe_links`, keyed by show ID) rather than duplicating it into every post's meta. The `[pod2wp_episode]` shortcode then renders a "Subscribe:" row of links on every imported episode, resolved via that post's own show (unless turned off in Display options). Unrecognized platform attributes still render (using a title-cased version of the attribute name) rather than being silently dropped.
 
 = Funding / donate links (Podcasting 2.0) =
 
-Channel-level `<podcast:funding url="...">Label text</podcast:funding>` tags (a feed may include more than one) are parsed the same way and stored per show in `pod2wp_funding_links`, refreshed on every sync. Each renders as a "Support the Show"-styled button on every imported episode, using the tag's own text content as its label.
+Channel-level `<podcast:funding url="...">Label text</podcast:funding>` tags (a feed may include more than one) are parsed the same way and stored per show in `pod2wp_funding_links`, refreshed on every sync. Each renders as a "Support the Show"-styled button on every imported episode (unless turned off in Display options), using the tag's own text content as its label.
 
 = Duplicate protection =
 
@@ -161,6 +165,9 @@ No. Only the remote URLs from your feed are stored and referenced in the player;
 Your edits stay until the next sync updates that post again — unless you check "Stop Pod2WP from updating this post" on that post's edit screen, after which syncs will skip it entirely (but never delete it).
 
 == Changelog ==
+
+= 0.8.0 =
+* Add global "Display options" switches (Settings page, alongside Automatic Sync) to turn the transcript links, chapters link, funding/donate button, and subscribe links row on or off independently. Applies to every show. These only control what the shortcode displays — Sync still always parses and stores the underlying `podcast:`/`rawvoice:` namespace data for every show, so turning a switch back on later takes effect immediately without a resync. All four default to on, so upgrading doesn't change anything until you actually flip one off.
 
 = 0.7.3 =
 * Fix stale `_pod2wp_show_id` on posts imported before a show was removed and re-added (which generates a new show ID) — subscribe/funding links resolved to the wrong (now-empty) show and silently stopped rendering on already-imported posts. The stored show ID is now corrected on every sync a post is matched in, not just backfilled when completely empty.

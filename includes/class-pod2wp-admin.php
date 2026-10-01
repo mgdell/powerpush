@@ -18,6 +18,7 @@ class Admin {
 
 	const OPTION_SHOWS           = 'pod2wp_shows';
 	const OPTION_AUTO_SYNC       = 'pod2wp_auto_sync';
+	const OPTION_DISPLAY         = 'pod2wp_display_options';
 	const OPTION_LEGACY_SETTINGS = 'pod2wp_settings'; // Pre-multi-show; read only for one-time migration.
 	const NONCE_ACTION           = 'pod2wp_admin_action';
 	const CAPABILITY             = 'manage_options';
@@ -128,6 +129,51 @@ class Admin {
 		$value = get_option( self::OPTION_AUTO_SYNC, 'disabled' );
 		$valid = array( 'disabled', 'hourly', 'twicedaily', 'daily' );
 		return in_array( $value, $valid, true ) ? $value : 'disabled';
+	}
+
+	/**
+	 * Default (all-on) display options, so an upgrade from before this
+	 * setting existed shows everything exactly as it already did.
+	 *
+	 * @return array
+	 */
+	private static function default_display_options() {
+		return array(
+			'transcripts' => true,
+			'chapters'    => true,
+			'funding'     => true,
+			'subscribe'   => true,
+		);
+	}
+
+	/**
+	 * Get the shared, global display-option switches controlling which
+	 * podcast:/rawvoice: namespace features the shortcode renders. These
+	 * only gate what's displayed — the underlying data is always parsed
+	 * and stored regardless, for every show, so flipping a switch back on
+	 * later doesn't require a resync.
+	 *
+	 * @return array {
+	 *     @type bool $transcripts Show podcast:transcript links.
+	 *     @type bool $chapters    Show the podcast:chapters link.
+	 *     @type bool $funding     Show the podcast:funding button.
+	 *     @type bool $subscribe   Show the rawvoice:subscribe links row.
+	 * }
+	 */
+	public static function get_display_options() {
+		$stored = get_option( self::OPTION_DISPLAY, array() );
+		if ( ! is_array( $stored ) ) {
+			$stored = array();
+		}
+		$merged = wp_parse_args( $stored, self::default_display_options() );
+
+		// Coerce each value to a strict bool regardless of how it was
+		// stored (checkbox saves write '1' or leave the key absent).
+		foreach ( $merged as $key => $value ) {
+			$merged[ $key ] = (bool) $value;
+		}
+
+		return $merged;
 	}
 
 	/**
@@ -385,6 +431,18 @@ class Admin {
 
 		Cron::reschedule( $auto_sync );
 
+		// Unchecked checkboxes are simply absent from $_POST — their
+		// presence (any value) means "on".
+		update_option(
+			self::OPTION_DISPLAY,
+			array(
+				'transcripts' => isset( $_POST['pod2wp_display_transcripts'] ),
+				'chapters'    => isset( $_POST['pod2wp_display_chapters'] ),
+				'funding'     => isset( $_POST['pod2wp_display_funding'] ),
+				'subscribe'   => isset( $_POST['pod2wp_display_subscribe'] ),
+			)
+		);
+
 		// A newly added (or newly-CPT-switched) show needs its archive
 		// rewrite rules registered immediately, not just at next activation.
 		CPT::register_post_types();
@@ -500,8 +558,9 @@ class Admin {
 			$shows = array( self::default_show() );
 		}
 
-		$auto_sync = self::get_auto_sync();
-		$saved     = isset( $_GET['pod2wp_saved'] );
+		$auto_sync       = self::get_auto_sync();
+		$display_options = self::get_display_options();
+		$saved           = isset( $_GET['pod2wp_saved'] );
 		?>
 		<div class="wrap pod2wp-admin">
 			<h1><?php esc_html_e( 'Pod2WP', 'pod2wp' ); ?></h1>
@@ -542,6 +601,31 @@ class Admin {
 								<option value="daily" <?php selected( $auto_sync, 'daily' ); ?>><?php esc_html_e( 'Daily', 'pod2wp' ); ?></option>
 							</select>
 							<p class="description"><?php esc_html_e( 'Applies to every show above, on one shared schedule. Uses WP-Cron. Each show’s own “Sync Now” button always works regardless of this setting.', 'pod2wp' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Display options', 'pod2wp' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="pod2wp_display_transcripts" value="1" <?php checked( $display_options['transcripts'] ); ?> />
+								<?php esc_html_e( 'Transcript links (podcast:transcript)', 'pod2wp' ); ?>
+							</label>
+							<br />
+							<label>
+								<input type="checkbox" name="pod2wp_display_chapters" value="1" <?php checked( $display_options['chapters'] ); ?> />
+								<?php esc_html_e( 'Chapters link (podcast:chapters)', 'pod2wp' ); ?>
+							</label>
+							<br />
+							<label>
+								<input type="checkbox" name="pod2wp_display_funding" value="1" <?php checked( $display_options['funding'] ); ?> />
+								<?php esc_html_e( 'Funding/donate button (podcast:funding)', 'pod2wp' ); ?>
+							</label>
+							<br />
+							<label>
+								<input type="checkbox" name="pod2wp_display_subscribe" value="1" <?php checked( $display_options['subscribe'] ); ?> />
+								<?php esc_html_e( 'Subscribe links row (rawvoice:subscribe)', 'pod2wp' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'Applies to every show. This only controls what the shortcode displays — the underlying feed data is still parsed and stored either way, so turning a switch back on later doesn’t require a resync.', 'pod2wp' ); ?></p>
 						</td>
 					</tr>
 				</table>

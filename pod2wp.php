@@ -3,7 +3,7 @@
  * Plugin Name:       Pod2WP
  * Plugin URI:        https://example.com/pod2wp
  * Description:       Proof of concept: connects an existing podcast RSS feed to WordPress and displays episodes as posts. The podcast RSS feed remains the single authoritative feed — Pod2WP never creates, replaces, or redirects a podcast feed.
- * Version:           0.7.3
+ * Version:           0.8.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Pod2WP
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'POD2WP_VERSION', '0.7.3' );
+define( 'POD2WP_VERSION', '0.8.0' );
 define( 'POD2WP_PLUGIN_FILE', __FILE__ );
 define( 'POD2WP_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'POD2WP_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

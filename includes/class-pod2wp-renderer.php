@@ -209,9 +209,21 @@ class Renderer {
 		$enclosure_url   = get_post_meta( $post_id, Sync::META_ENCLOSURE_URL, true );
 		$enclosure_type  = get_post_meta( $post_id, Sync::META_ENCLOSURE_TYPE, true );
 		$duration        = get_post_meta( $post_id, Sync::META_DURATION, true );
-		$chapters_url    = get_post_meta( $post_id, Sync::META_CHAPTERS_URL, true );
-		$transcripts     = get_post_meta( $post_id, Sync::META_TRANSCRIPTS, true );
-		$transcripts     = is_array( $transcripts ) ? $transcripts : array();
+
+		// Global on/off switches for the podcast:/rawvoice: namespace
+		// features below (Admin settings page). They only gate what's
+		// displayed here — Sync always parses and stores this data for
+		// every show regardless, so flipping a switch back on later works
+		// immediately without a resync.
+		$display = Admin::get_display_options();
+
+		$chapters_url = $display['chapters'] ? get_post_meta( $post_id, Sync::META_CHAPTERS_URL, true ) : '';
+
+		$transcripts = array();
+		if ( $display['transcripts'] ) {
+			$transcripts = get_post_meta( $post_id, Sync::META_TRANSCRIPTS, true );
+			$transcripts = is_array( $transcripts ) ? $transcripts : array();
+		}
 
 		// Podcast-level (not per-episode), refreshed on every sync — see
 		// Sync::save_subscribe_links() / Sync::save_funding_links(). Scoped
@@ -220,8 +232,8 @@ class Renderer {
 		// next sync (see Sync::process_item()), so until then these are
 		// simply empty for such posts rather than guessing which show.
 		$show_id         = get_post_meta( $post_id, Sync::META_SHOW_ID, true );
-		$subscribe_links = $show_id ? Sync::get_subscribe_links( $show_id ) : array();
-		$funding_links   = $show_id ? Sync::get_funding_links( $show_id ) : array();
+		$subscribe_links = ( $display['subscribe'] && $show_id ) ? Sync::get_subscribe_links( $show_id ) : array();
+		$funding_links   = ( $display['funding'] && $show_id ) ? Sync::get_funding_links( $show_id ) : array();
 
 		$video      = self::resolve_video( $post_id );
 		$direct     = $video['direct'];
