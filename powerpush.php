@@ -3,7 +3,7 @@
  * Plugin Name:       PowerPush
  * Plugin URI:        https://example.com/powerpush
  * Description:       Proof of concept: connects an existing podcast RSS feed to WordPress and displays episodes as posts. The podcast RSS feed remains the single authoritative feed — PowerPush never generates a podcast feed of its own.
- * Version:           0.9.0
+ * Version:           0.9.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            PowerPush
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'POWERPUSH_VERSION', '0.9.0' );
+define( 'POWERPUSH_VERSION', '0.9.1' );
 define( 'POWERPUSH_PLUGIN_FILE', __FILE__ );
 define( 'POWERPUSH_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'POWERPUSH_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

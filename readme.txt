@@ -4,7 +4,7 @@ Tags: podcast, rss, episodes, hls, proof-of-concept
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 0.9.0
+Stable tag: 0.9.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -186,6 +186,9 @@ No. Only the remote URLs from your feed are stored and referenced in the player;
 Your edits stay until the next sync updates that post again — unless you check "Stop PowerPush from updating this post" on that post's edit screen, after which syncs will skip it entirely (but never delete it).
 
 == Changelog ==
+
+= 0.9.1 =
+* Fix: HLS video no longer shows a loading spinner before it's started. A play button is shown instead, and the stream isn't contacted until someone presses play.
 
 = 0.9.0 =
 * Rename the plugin from Pod2WP to PowerPush, including its folder, shortcode (`[powerpush_episode]`), settings and stored episode data. A one-time upgrade moves existing sites over, and the old shortcode still works. Custom CSS aimed at `.pod2wp-…` classes needs to use `.powerpush-…` instead.

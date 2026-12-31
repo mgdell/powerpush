@@ -190,31 +190,59 @@
 			}
 		}
 
-		if ( 'undefined' === typeof Hls || ! Hls.isSupported() ) {
-			useNative( currentState() );
-			return;
-		}
+		function start() {
+			var state = { time: 0, playing: true };
 
-		// Only the small playlist is fetched up front; the video itself
-		// waits until someone presses play.
-		var hls = new Hls( { autoStartLoad: false } );
-		hls.on( Hls.Events.ERROR, function ( event, data ) {
-			if ( ! data.fatal ) {
+			if ( 'undefined' === typeof Hls || ! Hls.isSupported() ) {
+				useNative( state );
 				return;
 			}
-			var state = currentState();
-			hls.destroy();
-			if ( directSrc ) {
-				useDirect( state );
-			} else {
-				useNative( state );
+
+			var hls = new Hls();
+			hls.on( Hls.Events.ERROR, function ( event, data ) {
+				if ( ! data.fatal ) {
+					return;
+				}
+				var current = currentState();
+				hls.destroy();
+				if ( directSrc ) {
+					useDirect( current );
+				} else {
+					useNative( current );
+				}
+			} );
+			hls.loadSource( hlsSrc );
+			hls.attachMedia( video );
+
+			var started = video.play();
+			if ( started ) {
+				started.catch( function () {} ); // hls.js reports failures.
 			}
+		}
+
+		// Nothing is connected until someone presses play: a stream that is
+		// attached but waiting makes browsers show an endless loading
+		// spinner. The browser's own controls can't start a video that has
+		// no source yet, so a play button stands in for them until then.
+		var button = document.createElement( 'button' );
+		button.type = 'button';
+		button.className = 'powerpush-episode__video-play';
+		button.setAttribute( 'aria-label', 'Play video' );
+		button.innerHTML = PLAY_ICON;
+		video.controls = false;
+		video.insertAdjacentElement( 'afterend', button );
+
+		button.addEventListener( 'click', function () {
+			video.play().catch( function () {} );
+			video.focus();
 		} );
+
+		// Also covers the "Listen to Audio" play button.
 		video.addEventListener( 'play', function () {
-			hls.startLoad();
+			button.remove();
+			video.controls = true;
+			start();
 		}, { once: true } );
-		hls.loadSource( hlsSrc );
-		hls.attachMedia( video );
 	}
 
 	function initHls( root ) {
