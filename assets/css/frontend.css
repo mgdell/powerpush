@@ -1,6 +1,6 @@
-/* Pod2WP front-end episode player */
+/* PowerPush front-end episode player */
 
-.pod2wp-episode {
+.powerpush-episode {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 20px;
@@ -11,33 +11,33 @@
 	background: #fafafa;
 }
 
-.pod2wp-episode__art {
+.powerpush-episode__art {
 	flex: 0 0 160px;
 }
 
-.pod2wp-episode__art img {
+.powerpush-episode__art img {
 	width: 100%;
 	height: auto;
 	border-radius: 6px;
 	display: block;
 }
 
-.pod2wp-episode__body {
+.powerpush-episode__body {
 	flex: 1 1 300px;
 	min-width: 0;
 }
 
-.pod2wp-episode__title {
+.powerpush-episode__title {
 	margin: 0 0 4px;
 }
 
-.pod2wp-episode__duration {
+.powerpush-episode__duration {
 	margin: 0 0 12px;
 	color: #666;
 	font-size: 0.9em;
 }
 
-.pod2wp-episode__tabs {
+.powerpush-episode__tabs {
 	display: flex;
 	gap: 8px;
 	margin-bottom: 12px;
@@ -48,7 +48,7 @@
    text from the active theme's own generic button CSS — on at least one
    real test site the inactive tab rendered with no visible text at all
    until these were pinned down explicitly. */
-.pod2wp-episode__tab {
+.powerpush-episode__tab {
 	padding: 6px 14px;
 	border: 1px solid #ccc;
 	border-radius: 999px;
@@ -62,19 +62,19 @@
 	box-shadow: none;
 }
 
-.pod2wp-episode__tab.is-active {
+.powerpush-episode__tab.is-active {
 	background: #1d2327;
 	color: #fff;
 	border-color: #1d2327;
 }
 
-.pod2wp-episode__video,
-.pod2wp-episode__audio {
+.powerpush-episode__video,
+.powerpush-episode__audio {
 	width: 100%;
 	max-width: 100%;
 }
 
-.pod2wp-episode__video {
+.powerpush-episode__video {
 	border-radius: 6px;
 	background: #000;
 	/* Reserves a 16:9 box before playback starts (or before video metadata
@@ -85,7 +85,7 @@
 	object-fit: contain;
 }
 
-.pod2wp-episode__panel[data-pod2wp-shared] {
+.powerpush-episode__panel[data-powerpush-shared] {
 	position: relative;
 }
 
@@ -94,7 +94,7 @@
    so playback continues uninterrupted, and drive a small custom bar via
    JS instead of native <video controls>, which don't render a usable
    button set when squished down small. */
-.pod2wp-episode__panel--audio-view .pod2wp-episode__video {
+.powerpush-episode__panel--audio-view .powerpush-episode__video {
 	position: absolute;
 	width: 2px;
 	height: 2px;
@@ -103,7 +103,7 @@
 	pointer-events: none;
 }
 
-.pod2wp-episode__audio-ui {
+.powerpush-episode__audio-ui {
 	display: none;
 	align-items: center;
 	gap: 10px;
@@ -113,11 +113,11 @@
 	color: #fff;
 }
 
-.pod2wp-episode__panel--audio-view .pod2wp-episode__audio-ui {
+.powerpush-episode__panel--audio-view .powerpush-episode__audio-ui {
 	display: flex;
 }
 
-.pod2wp-episode__audio-play {
+.powerpush-episode__audio-play {
 	flex: 0 0 auto;
 	width: 34px;
 	height: 34px;
@@ -130,7 +130,7 @@
 	line-height: 1;
 }
 
-.pod2wp-episode__audio-progress {
+.powerpush-episode__audio-progress {
 	flex: 1 1 auto;
 	height: 6px;
 	border-radius: 999px;
@@ -139,19 +139,19 @@
 	overflow: hidden;
 }
 
-.pod2wp-episode__audio-progress-fill {
+.powerpush-episode__audio-progress-fill {
 	height: 100%;
 	width: 0;
 	background: #fff;
 }
 
-.pod2wp-episode__audio-time {
+.powerpush-episode__audio-time {
 	flex: 0 0 auto;
 	font-size: 0.85em;
 	font-variant-numeric: tabular-nums;
 }
 
-.pod2wp-episode__links {
+.powerpush-episode__links {
 	margin: 14px 0 0;
 	padding: 0;
 	list-style: none;
@@ -161,7 +161,7 @@
 	font-size: 0.9em;
 }
 
-.pod2wp-episode__subscribe {
+.powerpush-episode__subscribe {
 	margin-top: 14px;
 	display: flex;
 	flex-wrap: wrap;
@@ -169,23 +169,23 @@
 	gap: 8px;
 }
 
-.pod2wp-episode__subscribe-label {
+.powerpush-episode__subscribe-label {
 	font-weight: 600;
 	font-size: 0.9em;
 }
 
-.pod2wp-episode__subscribe .pod2wp-episode__links {
+.powerpush-episode__subscribe .powerpush-episode__links {
 	margin: 0;
 }
 
-.pod2wp-episode__funding {
+.powerpush-episode__funding {
 	margin-top: 10px;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
 }
 
-.pod2wp-episode__funding-link {
+.powerpush-episode__funding-link {
 	display: inline-block;
 	padding: 6px 14px;
 	border-radius: 999px;
@@ -196,13 +196,13 @@
 	font-weight: 600;
 }
 
-.pod2wp-episode__funding-link:hover,
-.pod2wp-episode__funding-link:focus {
+.powerpush-episode__funding-link:hover,
+.powerpush-episode__funding-link:focus {
 	background: #b32d2e;
 	color: #fff;
 }
 
-.pod2wp-notice {
+.powerpush-notice {
 	font-style: italic;
 	color: #666;
 }

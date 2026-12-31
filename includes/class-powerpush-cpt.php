@@ -9,14 +9,14 @@
  * intercepted and 301-redirected to that show's own authoritative podcast
  * feed (or, if none is configured yet, to the archive page itself).
  * WordPress's own feed template is never allowed to actually render for
- * any of these post types, so Pod2WP itself never serves a second podcast
+ * any of these post types, so PowerPush itself never serves a second podcast
  * feed for any show. (PowerPress's separate feed can include a show's
- * episodes if that show opts in — see class-pod2wp-powerpress.php.)
+ * episodes if that show opts in — see class-powerpush-powerpress.php.)
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -52,7 +52,7 @@ class CPT {
 	 * @param array $show Show config from Admin::get_shows().
 	 */
 	private static function register_show_post_type( $show ) {
-		$label_plural   = ! empty( $show['post_type_label'] ) ? $show['post_type_label'] : __( 'Episodes', 'pod2wp' );
+		$label_plural   = ! empty( $show['post_type_label'] ) ? $show['post_type_label'] : __( 'Episodes', 'powerpush' );
 		$label_singular = self::singularize( $label_plural );
 
 		// url_slug is the human-readable permalink/archive slug (derived
@@ -65,19 +65,19 @@ class CPT {
 		$labels = array(
 			'name'               => $label_plural,
 			'singular_name'      => $label_singular,
-			'add_new'            => __( 'Add New', 'pod2wp' ),
+			'add_new'            => __( 'Add New', 'powerpush' ),
 			/* translators: %s: episode label, e.g. "Episode" */
-			'add_new_item'       => sprintf( __( 'Add New %s', 'pod2wp' ), $label_singular ),
+			'add_new_item'       => sprintf( __( 'Add New %s', 'powerpush' ), $label_singular ),
 			/* translators: %s: episode label, e.g. "Episode" */
-			'edit_item'          => sprintf( __( 'Edit %s', 'pod2wp' ), $label_singular ),
+			'edit_item'          => sprintf( __( 'Edit %s', 'powerpush' ), $label_singular ),
 			/* translators: %s: episode label, e.g. "Episode" */
-			'new_item'           => sprintf( __( 'New %s', 'pod2wp' ), $label_singular ),
+			'new_item'           => sprintf( __( 'New %s', 'powerpush' ), $label_singular ),
 			/* translators: %s: episode label, e.g. "Episode" */
-			'view_item'          => sprintf( __( 'View %s', 'pod2wp' ), $label_singular ),
+			'view_item'          => sprintf( __( 'View %s', 'powerpush' ), $label_singular ),
 			/* translators: %s: episode label plural, e.g. "Episodes" */
-			'search_items'       => sprintf( __( 'Search %s', 'pod2wp' ), $label_plural ),
-			'not_found'          => __( 'No episodes found', 'pod2wp' ),
-			'not_found_in_trash' => __( 'No episodes found in Trash', 'pod2wp' ),
+			'search_items'       => sprintf( __( 'Search %s', 'powerpush' ), $label_plural ),
+			'not_found'          => __( 'No episodes found', 'powerpush' ),
+			'not_found_in_trash' => __( 'No episodes found in Trash', 'powerpush' ),
 			'all_items'          => $label_plural,
 			'menu_name'          => $label_plural,
 			'archives'           => $label_plural,
@@ -127,7 +127,7 @@ class CPT {
 	 * authoritative podcast feed instead of letting WordPress generate one.
 	 *
 	 * Runs on every front-end request; exits early unless the current
-	 * request is specifically a feed for one of Pod2WP's registered
+	 * request is specifically a feed for one of PowerPush's registered
 	 * per-show post types.
 	 */
 	public static function maybe_redirect_archive_feed() {

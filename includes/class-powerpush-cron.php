@@ -5,10 +5,10 @@
  * needs to be registered. The manual "Sync Now" button in the admin
  * always works, independent of this schedule.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Cron {
 
-	const HOOK = 'pod2wp_cron_sync';
+	const HOOK = 'powerpush_cron_sync';
 
 	/**
 	 * Hook registration.
@@ -64,7 +64,7 @@ class Cron {
 	}
 
 	/**
-	 * Clear any scheduled Pod2WP cron event.
+	 * Clear any scheduled PowerPush cron event.
 	 */
 	public static function clear_scheduled_event() {
 		$timestamp = wp_next_scheduled( self::HOOK );

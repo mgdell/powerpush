@@ -4,15 +4,15 @@
  *
  * When on, each synced episode also gets PowerPress's own episode field
  * (the `enclosure` post meta), so PowerPress's podcast feed on this site
- * carries the imported episodes. Pod2WP still generates no feed itself.
+ * carries the imported episodes. PowerPush still generates no feed itself.
  *
  * Only ever touches a field it wrote: a value created or edited by
  * PowerPress, WordPress or a person is left alone.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -27,13 +27,13 @@ class PowerPress {
 	const META_EPISODE = 'enclosure';
 
 	/**
-	 * What Pod2WP last wrote to META_EPISODE, as "fingerprint:md5". Its
+	 * What PowerPush last wrote to META_EPISODE, as "fingerprint:md5". Its
 	 * presence marks a post as fed to PowerPress. If the field's current
 	 * fingerprint differs, someone edited it and it's no longer ours to
 	 * change; the md5 of the exact value tells whether the source feed has
 	 * anything new since.
 	 */
-	const META_WRITTEN = '_pod2wp_powerpress_written';
+	const META_WRITTEN = '_powerpush_powerpress_written';
 
 	/**
 	 * Slug of PowerPress's default podcast feed.
@@ -60,7 +60,7 @@ class PowerPress {
 	}
 
 	/**
-	 * Whether Pod2WP currently feeds this post to PowerPress.
+	 * Whether PowerPush currently feeds this post to PowerPress.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return bool
@@ -113,7 +113,7 @@ class PowerPress {
 	/**
 	 * Take every episode of a show back out of PowerPress, including those
 	 * older than the show's "Episodes to import" window. Fields edited
-	 * since Pod2WP wrote them are kept.
+	 * since PowerPush wrote them are kept.
 	 *
 	 * @param string $show_id Show ID.
 	 */
@@ -157,7 +157,7 @@ class PowerPress {
 	}
 
 	/**
-	 * Whether a field still says what Pod2WP last wrote, even if
+	 * Whether a field still says what PowerPush last wrote, even if
 	 * PowerPress has since re-saved it in its own form.
 	 *
 	 * @param int    $post_id Post ID.
@@ -236,7 +236,7 @@ class PowerPress {
 		$source = $item['powerpress'];
 		$extra  = array(
 			'episode_type' => in_array( $source['episode_type'], array( 'full', 'trailer', 'bonus' ), true ) ? $source['episode_type'] : 'full',
-			// Pod2WP's shortcode already shows a player on the page.
+			// PowerPush's shortcode already shows a player on the page.
 			'no_player'    => 1,
 			'no_links'     => 1,
 		);

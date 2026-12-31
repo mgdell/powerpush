@@ -5,10 +5,10 @@
  * Preview Feed / Sync Now actions per show, and one shared automatic-sync
  * schedule. Only administrators (manage_options) can view or use this page.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -16,11 +16,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Admin {
 
-	const OPTION_SHOWS           = 'pod2wp_shows';
-	const OPTION_AUTO_SYNC       = 'pod2wp_auto_sync';
-	const OPTION_DISPLAY         = 'pod2wp_display_options';
+	const OPTION_SHOWS           = 'powerpush_shows';
+	const OPTION_AUTO_SYNC       = 'powerpush_auto_sync';
+	const OPTION_DISPLAY         = 'powerpush_display_options';
 	const OPTION_LEGACY_SETTINGS = 'pod2wp_settings'; // Pre-multi-show; read only for one-time migration.
-	const NONCE_ACTION           = 'pod2wp_admin_action';
+	const NONCE_ACTION           = 'powerpush_admin_action';
 	const CAPABILITY             = 'manage_options';
 
 	/**
@@ -28,9 +28,9 @@ class Admin {
 	 */
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'add_menu' ) );
-		add_action( 'admin_post_pod2wp_save_settings', array( __CLASS__, 'handle_save_settings' ) );
-		add_action( 'wp_ajax_pod2wp_preview_feed', array( __CLASS__, 'ajax_preview_feed' ) );
-		add_action( 'wp_ajax_pod2wp_sync_now', array( __CLASS__, 'ajax_sync_now' ) );
+		add_action( 'admin_post_powerpush_save_settings', array( __CLASS__, 'handle_save_settings' ) );
+		add_action( 'wp_ajax_powerpush_preview_feed', array( __CLASS__, 'ajax_preview_feed' ) );
+		add_action( 'wp_ajax_powerpush_sync_now', array( __CLASS__, 'ajax_sync_now' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 	}
 
@@ -107,7 +107,7 @@ class Admin {
 	}
 
 	/**
-	 * Every post type Pod2WP manages across all configured shows — 'post'
+	 * Every post type PowerPush manages across all configured shows — 'post'
 	 * plus each show's own custom post type slug — used to register the
 	 * sync-lock meta box on the right edit screens.
 	 *
@@ -240,7 +240,7 @@ class Admin {
 
 	/**
 	 * One-time migration from the pre-multi-show `pod2wp_settings` option
-	 * into a single show in the new `pod2wp_shows` list — preserving the
+	 * into a single show in the new `powerpush_shows` list — preserving the
 	 * original 'pod2wp_episode' post type slug so already-imported posts
 	 * and their permalinks keep working unchanged.
 	 *
@@ -259,14 +259,14 @@ class Admin {
 
 		$show = array(
 			'id'              => $show_id,
-			'name'            => __( 'Podcast', 'pod2wp' ),
+			'name'            => __( 'Podcast', 'powerpush' ),
 			'feed_url'        => $legacy['feed_url'],
 			'destination'     => $is_cpt ? 'cpt' : 'post',
-			'post_type_slug'  => $is_cpt ? POD2WP_CPT_SLUG : '',
+			'post_type_slug'  => $is_cpt ? POWERPUSH_CPT_SLUG : '',
 			// The single-show version hardcoded this exact rewrite slug —
 			// preserved so already-published permalinks keep working.
 			'url_slug'        => $is_cpt ? 'podcast-episodes' : '',
-			'post_type_label' => __( 'Podcast Episodes', 'pod2wp' ),
+			'post_type_label' => __( 'Podcast Episodes', 'powerpush' ),
 			'default_status'  => isset( $legacy['default_status'] ) ? $legacy['default_status'] : 'draft',
 			'import_count'    => isset( $legacy['import_count'] ) ? (int) $legacy['import_count'] : 10,
 		);
@@ -302,10 +302,10 @@ class Admin {
 	 */
 	public static function add_menu() {
 		add_menu_page(
-			__( 'Pod2WP', 'pod2wp' ),
-			__( 'Pod2WP', 'pod2wp' ),
+			__( 'PowerPush', 'powerpush' ),
+			__( 'PowerPush', 'powerpush' ),
 			self::CAPABILITY,
-			'pod2wp',
+			'powerpush',
 			array( __CLASS__, 'render_page' ),
 			'dashicons-microphone',
 			26
@@ -313,26 +313,26 @@ class Admin {
 	}
 
 	/**
-	 * Only load admin JS/CSS on the Pod2WP settings screen.
+	 * Only load admin JS/CSS on the PowerPush settings screen.
 	 *
 	 * @param string $hook Current admin page hook.
 	 */
 	public static function enqueue_assets( $hook ) {
-		if ( 'toplevel_page_pod2wp' !== $hook ) {
+		if ( 'toplevel_page_powerpush' !== $hook ) {
 			return;
 		}
 
-		wp_enqueue_style( 'pod2wp-admin', POD2WP_PLUGIN_URL . 'assets/css/admin.css', array(), POD2WP_VERSION );
-		wp_enqueue_script( 'pod2wp-admin', POD2WP_PLUGIN_URL . 'assets/js/admin.js', array( 'jquery' ), POD2WP_VERSION, true );
+		wp_enqueue_style( 'powerpush-admin', POWERPUSH_PLUGIN_URL . 'assets/css/admin.css', array(), POWERPUSH_VERSION );
+		wp_enqueue_script( 'powerpush-admin', POWERPUSH_PLUGIN_URL . 'assets/js/admin.js', array( 'jquery' ), POWERPUSH_VERSION, true );
 
 		wp_localize_script(
-			'pod2wp-admin',
-			'Pod2WPAdmin',
+			'powerpush-admin',
+			'PowerPushAdmin',
 			array(
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 				'nonce'   => wp_create_nonce( self::NONCE_ACTION ),
 				'i18n'    => array(
-					'genericError' => __( 'Something went wrong. Please try again.', 'pod2wp' ),
+					'genericError' => __( 'Something went wrong. Please try again.', 'powerpush' ),
 				),
 			)
 		);
@@ -344,10 +344,10 @@ class Admin {
 	 */
 	public static function handle_save_settings() {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_die( esc_html__( 'You do not have permission to change Pod2WP settings.', 'pod2wp' ) );
+			wp_die( esc_html__( 'You do not have permission to change PowerPush settings.', 'powerpush' ) );
 		}
 
-		check_admin_referer( self::NONCE_ACTION, 'pod2wp_nonce' );
+		check_admin_referer( self::NONCE_ACTION, 'powerpush_nonce' );
 
 		$existing_by_id = array();
 		$used_url_slugs = array();
@@ -408,8 +408,8 @@ class Admin {
 			if ( 'cpt' === $destination && '' === $post_type_label ) {
 				$post_type_label = $name
 					/* translators: %s: show name */
-					? sprintf( __( '%s Episodes', 'pod2wp' ), $name )
-					: __( 'Episodes', 'pod2wp' );
+					? sprintf( __( '%s Episodes', 'powerpush' ), $name )
+					: __( 'Episodes', 'powerpush' );
 			}
 
 			$shows[] = array(
@@ -438,7 +438,7 @@ class Admin {
 			}
 		}
 
-		$auto_sync_raw   = isset( $_POST['pod2wp_auto_sync'] ) ? sanitize_text_field( wp_unslash( $_POST['pod2wp_auto_sync'] ) ) : 'disabled';
+		$auto_sync_raw   = isset( $_POST['powerpush_auto_sync'] ) ? sanitize_text_field( wp_unslash( $_POST['powerpush_auto_sync'] ) ) : 'disabled';
 		$valid_auto_sync = array( 'disabled', 'hourly', 'twicedaily', 'daily' );
 		$auto_sync       = in_array( $auto_sync_raw, $valid_auto_sync, true ) ? $auto_sync_raw : 'disabled';
 		update_option( self::OPTION_AUTO_SYNC, $auto_sync );
@@ -450,10 +450,10 @@ class Admin {
 		update_option(
 			self::OPTION_DISPLAY,
 			array(
-				'transcripts' => isset( $_POST['pod2wp_display_transcripts'] ),
-				'chapters'    => isset( $_POST['pod2wp_display_chapters'] ),
-				'funding'     => isset( $_POST['pod2wp_display_funding'] ),
-				'subscribe'   => isset( $_POST['pod2wp_display_subscribe'] ),
+				'transcripts' => isset( $_POST['powerpush_display_transcripts'] ),
+				'chapters'    => isset( $_POST['powerpush_display_chapters'] ),
+				'funding'     => isset( $_POST['powerpush_display_funding'] ),
+				'subscribe'   => isset( $_POST['powerpush_display_subscribe'] ),
 			)
 		);
 
@@ -462,7 +462,7 @@ class Admin {
 		CPT::register_post_types();
 		flush_rewrite_rules();
 
-		wp_safe_redirect( add_query_arg( array( 'page' => 'pod2wp', 'pod2wp_saved' => '1' ), admin_url( 'admin.php' ) ) );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'powerpush', 'powerpush_saved' => '1' ), admin_url( 'admin.php' ) ) );
 		exit;
 	}
 
@@ -474,13 +474,13 @@ class Admin {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 
 		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'pod2wp' ) ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'powerpush' ) ), 403 );
 		}
 
 		$feed_url = isset( $_POST['feed_url'] ) ? esc_url_raw( trim( wp_unslash( $_POST['feed_url'] ) ) ) : '';
 
 		if ( empty( $feed_url ) ) {
-			wp_send_json_error( array( 'message' => __( 'Please enter a feed URL first.', 'pod2wp' ) ) );
+			wp_send_json_error( array( 'message' => __( 'Please enter a feed URL first.', 'powerpush' ) ) );
 		}
 
 		$parsed = Feed_Parser::parse( $feed_url, 5 );
@@ -533,14 +533,14 @@ class Admin {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 
 		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'pod2wp' ) ), 403 );
+			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'powerpush' ) ), 403 );
 		}
 
 		$show_id = isset( $_POST['show_id'] ) ? sanitize_key( wp_unslash( $_POST['show_id'] ) ) : '';
 		$show    = $show_id ? self::get_show( $show_id ) : null;
 
 		if ( ! $show ) {
-			wp_send_json_error( array( 'message' => __( 'Unknown show — please save settings first.', 'pod2wp' ) ) );
+			wp_send_json_error( array( 'message' => __( 'Unknown show — please save settings first.', 'powerpush' ) ) );
 		}
 
 		$result = Sync::run_sync( $show );
@@ -564,7 +564,7 @@ class Admin {
 	 */
 	public static function render_page() {
 		if ( ! current_user_can( self::CAPABILITY ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'pod2wp' ) );
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'powerpush' ) );
 		}
 
 		$shows = self::get_shows();
@@ -574,80 +574,80 @@ class Admin {
 
 		$auto_sync       = self::get_auto_sync();
 		$display_options = self::get_display_options();
-		$saved           = isset( $_GET['pod2wp_saved'] );
+		$saved           = isset( $_GET['powerpush_saved'] );
 		?>
-		<div class="wrap pod2wp-admin">
-			<h1><?php esc_html_e( 'Pod2WP', 'pod2wp' ); ?></h1>
+		<div class="wrap powerpush-admin">
+			<h1><?php esc_html_e( 'PowerPush', 'powerpush' ); ?></h1>
 			<p class="description">
-				<?php esc_html_e( 'Connects one or more existing podcast RSS feeds to this site and creates episode posts from them. Each feed remains its show’s authoritative feed — Pod2WP never generates a podcast feed of its own.', 'pod2wp' ); ?>
+				<?php esc_html_e( 'Connects one or more existing podcast RSS feeds to this site and creates episode posts from them. Each feed remains its show’s authoritative feed — PowerPush never generates a podcast feed of its own.', 'powerpush' ); ?>
 			</p>
 
 			<?php if ( $saved ) : ?>
 				<div class="notice notice-success is-dismissible">
-					<p><?php esc_html_e( 'Settings saved.', 'pod2wp' ); ?></p>
+					<p><?php esc_html_e( 'Settings saved.', 'powerpush' ); ?></p>
 				</div>
 			<?php endif; ?>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="pod2wp_save_settings" />
-				<?php wp_nonce_field( self::NONCE_ACTION, 'pod2wp_nonce' ); ?>
+				<input type="hidden" name="action" value="powerpush_save_settings" />
+				<?php wp_nonce_field( self::NONCE_ACTION, 'powerpush_nonce' ); ?>
 
-				<div id="pod2wp-shows-list">
+				<div id="powerpush-shows-list">
 					<?php foreach ( $shows as $index => $show ) : ?>
 						<?php self::render_show_panel( $show, $index ); ?>
 					<?php endforeach; ?>
 				</div>
 
 				<p>
-					<button type="button" class="button" id="pod2wp-add-show"><?php esc_html_e( '+ Add Another Show', 'pod2wp' ); ?></button>
+					<button type="button" class="button" id="powerpush-add-show"><?php esc_html_e( '+ Add Another Show', 'powerpush' ); ?></button>
 				</p>
 
 				<hr />
 
 				<table class="form-table" role="presentation">
 					<tr>
-						<th scope="row"><label for="pod2wp_auto_sync"><?php esc_html_e( 'Automatic sync', 'pod2wp' ); ?></label></th>
+						<th scope="row"><label for="powerpush_auto_sync"><?php esc_html_e( 'Automatic sync', 'powerpush' ); ?></label></th>
 						<td>
-							<select id="pod2wp_auto_sync" name="pod2wp_auto_sync">
-								<option value="disabled" <?php selected( $auto_sync, 'disabled' ); ?>><?php esc_html_e( 'Disabled', 'pod2wp' ); ?></option>
-								<option value="hourly" <?php selected( $auto_sync, 'hourly' ); ?>><?php esc_html_e( 'Hourly', 'pod2wp' ); ?></option>
-								<option value="twicedaily" <?php selected( $auto_sync, 'twicedaily' ); ?>><?php esc_html_e( 'Twice daily', 'pod2wp' ); ?></option>
-								<option value="daily" <?php selected( $auto_sync, 'daily' ); ?>><?php esc_html_e( 'Daily', 'pod2wp' ); ?></option>
+							<select id="powerpush_auto_sync" name="powerpush_auto_sync">
+								<option value="disabled" <?php selected( $auto_sync, 'disabled' ); ?>><?php esc_html_e( 'Disabled', 'powerpush' ); ?></option>
+								<option value="hourly" <?php selected( $auto_sync, 'hourly' ); ?>><?php esc_html_e( 'Hourly', 'powerpush' ); ?></option>
+								<option value="twicedaily" <?php selected( $auto_sync, 'twicedaily' ); ?>><?php esc_html_e( 'Twice daily', 'powerpush' ); ?></option>
+								<option value="daily" <?php selected( $auto_sync, 'daily' ); ?>><?php esc_html_e( 'Daily', 'powerpush' ); ?></option>
 							</select>
-							<p class="description"><?php esc_html_e( 'Applies to every show above, on one shared schedule. Uses WP-Cron. Each show’s own “Sync Now” button always works regardless of this setting.', 'pod2wp' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Applies to every show above, on one shared schedule. Uses WP-Cron. Each show’s own “Sync Now” button always works regardless of this setting.', 'powerpush' ); ?></p>
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><?php esc_html_e( 'Display options', 'pod2wp' ); ?></th>
+						<th scope="row"><?php esc_html_e( 'Display options', 'powerpush' ); ?></th>
 						<td>
 							<label>
-								<input type="checkbox" name="pod2wp_display_transcripts" value="1" <?php checked( $display_options['transcripts'] ); ?> />
-								<?php esc_html_e( 'Transcript links (podcast:transcript)', 'pod2wp' ); ?>
+								<input type="checkbox" name="powerpush_display_transcripts" value="1" <?php checked( $display_options['transcripts'] ); ?> />
+								<?php esc_html_e( 'Transcript links (podcast:transcript)', 'powerpush' ); ?>
 							</label>
 							<br />
 							<label>
-								<input type="checkbox" name="pod2wp_display_chapters" value="1" <?php checked( $display_options['chapters'] ); ?> />
-								<?php esc_html_e( 'Chapters link (podcast:chapters)', 'pod2wp' ); ?>
+								<input type="checkbox" name="powerpush_display_chapters" value="1" <?php checked( $display_options['chapters'] ); ?> />
+								<?php esc_html_e( 'Chapters link (podcast:chapters)', 'powerpush' ); ?>
 							</label>
 							<br />
 							<label>
-								<input type="checkbox" name="pod2wp_display_funding" value="1" <?php checked( $display_options['funding'] ); ?> />
-								<?php esc_html_e( 'Funding/donate button (podcast:funding)', 'pod2wp' ); ?>
+								<input type="checkbox" name="powerpush_display_funding" value="1" <?php checked( $display_options['funding'] ); ?> />
+								<?php esc_html_e( 'Funding/donate button (podcast:funding)', 'powerpush' ); ?>
 							</label>
 							<br />
 							<label>
-								<input type="checkbox" name="pod2wp_display_subscribe" value="1" <?php checked( $display_options['subscribe'] ); ?> />
-								<?php esc_html_e( 'Subscribe links row (rawvoice:subscribe)', 'pod2wp' ); ?>
+								<input type="checkbox" name="powerpush_display_subscribe" value="1" <?php checked( $display_options['subscribe'] ); ?> />
+								<?php esc_html_e( 'Subscribe links row (rawvoice:subscribe)', 'powerpush' ); ?>
 							</label>
-							<p class="description"><?php esc_html_e( 'Applies to every show. This only controls what the shortcode displays — the underlying feed data is still parsed and stored either way, so turning a switch back on later doesn’t require a resync.', 'pod2wp' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Applies to every show. This only controls what the shortcode displays — the underlying feed data is still parsed and stored either way, so turning a switch back on later doesn’t require a resync.', 'powerpush' ); ?></p>
 						</td>
 					</tr>
 				</table>
 
-				<?php submit_button( __( 'Save Settings', 'pod2wp' ) ); ?>
+				<?php submit_button( __( 'Save Settings', 'powerpush' ) ); ?>
 			</form>
 
-			<script type="text/html" id="pod2wp-show-template">
+			<script type="text/html" id="powerpush-show-template">
 				<?php self::render_show_panel( self::default_show(), '__INDEX__' ); ?>
 			</script>
 		</div>
@@ -669,42 +669,42 @@ class Admin {
 			return 'shows[' . $index . '][' . $field . ']';
 		};
 		?>
-		<div class="pod2wp-show-panel"<?php echo $is_saved ? ' data-show-id="' . esc_attr( $show['id'] ) . '"' : ''; ?>>
-			<input type="hidden" class="pod2wp-show-id-field" name="<?php echo esc_attr( $name_for( 'id' ) ); ?>" value="<?php echo esc_attr( $show['id'] ); ?>" />
+		<div class="powerpush-show-panel"<?php echo $is_saved ? ' data-show-id="' . esc_attr( $show['id'] ) . '"' : ''; ?>>
+			<input type="hidden" class="powerpush-show-id-field" name="<?php echo esc_attr( $name_for( 'id' ) ); ?>" value="<?php echo esc_attr( $show['id'] ); ?>" />
 
-			<div class="pod2wp-show-panel__header">
-				<input type="text" class="regular-text pod2wp-show-name" name="<?php echo esc_attr( $name_for( 'name' ) ); ?>"
-					value="<?php echo esc_attr( $show['name'] ); ?>" placeholder="<?php esc_attr_e( 'Show name (e.g. My Podcast)', 'pod2wp' ); ?>" />
-				<button type="button" class="button-link pod2wp-remove-show"><?php esc_html_e( 'Remove Show', 'pod2wp' ); ?></button>
+			<div class="powerpush-show-panel__header">
+				<input type="text" class="regular-text powerpush-show-name" name="<?php echo esc_attr( $name_for( 'name' ) ); ?>"
+					value="<?php echo esc_attr( $show['name'] ); ?>" placeholder="<?php esc_attr_e( 'Show name (e.g. My Podcast)', 'powerpush' ); ?>" />
+				<button type="button" class="button-link powerpush-remove-show"><?php esc_html_e( 'Remove Show', 'powerpush' ); ?></button>
 			</div>
 
 			<table class="form-table" role="presentation">
 				<tr>
-					<th scope="row"><?php esc_html_e( 'Podcast RSS Feed URL', 'pod2wp' ); ?></th>
+					<th scope="row"><?php esc_html_e( 'Podcast RSS Feed URL', 'powerpush' ); ?></th>
 					<td>
-						<input type="url" class="regular-text pod2wp-feed-url" name="<?php echo esc_attr( $name_for( 'feed_url' ) ); ?>"
+						<input type="url" class="regular-text powerpush-feed-url" name="<?php echo esc_attr( $name_for( 'feed_url' ) ); ?>"
 							value="<?php echo esc_attr( $show['feed_url'] ); ?>" placeholder="https://example.com/feed.xml" />
-						<p class="description"><?php esc_html_e( 'The existing, authoritative podcast feed for this show. Pod2WP only reads from it.', 'pod2wp' ); ?></p>
+						<p class="description"><?php esc_html_e( 'The existing, authoritative podcast feed for this show. PowerPush only reads from it.', 'powerpush' ); ?></p>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><?php esc_html_e( 'Destination', 'pod2wp' ); ?></th>
+					<th scope="row"><?php esc_html_e( 'Destination', 'powerpush' ); ?></th>
 					<td>
 						<label>
-							<input type="radio" class="pod2wp-destination-radio" name="<?php echo esc_attr( $name_for( 'destination' ) ); ?>" value="post" <?php checked( $show['destination'], 'post' ); ?> />
-							<?php esc_html_e( 'Regular WordPress posts', 'pod2wp' ); ?>
+							<input type="radio" class="powerpush-destination-radio" name="<?php echo esc_attr( $name_for( 'destination' ) ); ?>" value="post" <?php checked( $show['destination'], 'post' ); ?> />
+							<?php esc_html_e( 'Regular WordPress posts', 'powerpush' ); ?>
 						</label>
 						<br />
 						<label>
-							<input type="radio" class="pod2wp-destination-radio" name="<?php echo esc_attr( $name_for( 'destination' ) ); ?>" value="cpt" <?php checked( $show['destination'], 'cpt' ); ?> />
-							<?php esc_html_e( 'Custom post type', 'pod2wp' ); ?>
+							<input type="radio" class="powerpush-destination-radio" name="<?php echo esc_attr( $name_for( 'destination' ) ); ?>" value="cpt" <?php checked( $show['destination'], 'cpt' ); ?> />
+							<?php esc_html_e( 'Custom post type', 'powerpush' ); ?>
 						</label>
 
-						<div class="pod2wp-post-type-name-row" <?php echo ( 'cpt' === $show['destination'] ) ? '' : 'style="display:none;"'; ?>>
+						<div class="powerpush-post-type-name-row" <?php echo ( 'cpt' === $show['destination'] ) ? '' : 'style="display:none;"'; ?>>
 							<label>
-								<?php esc_html_e( 'Post type name:', 'pod2wp' ); ?>
+								<?php esc_html_e( 'Post type name:', 'powerpush' ); ?>
 								<input type="text" class="regular-text" name="<?php echo esc_attr( $name_for( 'post_type_label' ) ); ?>"
-									value="<?php echo esc_attr( $show['post_type_label'] ); ?>" placeholder="<?php esc_attr_e( 'e.g. Second Show Episodes', 'pod2wp' ); ?>" />
+									value="<?php echo esc_attr( $show['post_type_label'] ); ?>" placeholder="<?php esc_attr_e( 'e.g. Second Show Episodes', 'powerpush' ); ?>" />
 							</label>
 							<?php $display_slug = ! empty( $show['url_slug'] ) ? $show['url_slug'] : $show['post_type_slug']; ?>
 							<?php if ( ! empty( $display_slug ) ) : ?>
@@ -712,60 +712,60 @@ class Admin {
 									<?php
 									printf(
 										/* translators: %s: archive page URL */
-										esc_html__( 'Landing page: %s', 'pod2wp' ),
+										esc_html__( 'Landing page: %s', 'powerpush' ),
 										'<code>' . esc_html( home_url( '/' . $display_slug . '/' ) ) . '</code>'
 									);
 									?>
 								</p>
 								<?php if ( empty( $show['url_slug'] ) && ! empty( $show['post_type_slug'] ) ) : ?>
-									<p class="description"><em><?php esc_html_e( 'This will switch to a readable URL the next time you click Save Settings.', 'pod2wp' ); ?></em></p>
+									<p class="description"><em><?php esc_html_e( 'This will switch to a readable URL the next time you click Save Settings.', 'powerpush' ); ?></em></p>
 								<?php endif; ?>
 							<?php endif; ?>
 						</div>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><?php esc_html_e( 'Default post status', 'pod2wp' ); ?></th>
+					<th scope="row"><?php esc_html_e( 'Default post status', 'powerpush' ); ?></th>
 					<td>
 						<label>
 							<input type="radio" name="<?php echo esc_attr( $name_for( 'default_status' ) ); ?>" value="draft" <?php checked( $show['default_status'], 'draft' ); ?> />
-							<?php esc_html_e( 'Draft', 'pod2wp' ); ?>
+							<?php esc_html_e( 'Draft', 'powerpush' ); ?>
 						</label>
 						<br />
 						<label>
 							<input type="radio" name="<?php echo esc_attr( $name_for( 'default_status' ) ); ?>" value="publish" <?php checked( $show['default_status'], 'publish' ); ?> />
-							<?php esc_html_e( 'Published', 'pod2wp' ); ?>
+							<?php esc_html_e( 'Published', 'powerpush' ); ?>
 						</label>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><?php esc_html_e( 'Episodes to import', 'pod2wp' ); ?></th>
+					<th scope="row"><?php esc_html_e( 'Episodes to import', 'powerpush' ); ?></th>
 					<td>
 						<input type="number" min="1" max="200" class="small-text" name="<?php echo esc_attr( $name_for( 'import_count' ) ); ?>" value="<?php echo esc_attr( $show['import_count'] ); ?>" />
-						<p class="description"><?php esc_html_e( 'How many of the most recent episodes to process on each sync of this show.', 'pod2wp' ); ?></p>
+						<p class="description"><?php esc_html_e( 'How many of the most recent episodes to process on each sync of this show.', 'powerpush' ); ?></p>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><?php esc_html_e( 'PowerPress', 'pod2wp' ); ?></th>
+					<th scope="row"><?php esc_html_e( 'PowerPress', 'powerpush' ); ?></th>
 					<td>
 						<label>
-							<input type="checkbox" class="pod2wp-powerpress-toggle" name="<?php echo esc_attr( $name_for( 'powerpress' ) ); ?>" value="1" <?php checked( $show['powerpress'] ); ?> />
-							<?php esc_html_e( 'Add these episodes to this site’s PowerPress podcast feed', 'pod2wp' ); ?>
+							<input type="checkbox" class="powerpush-powerpress-toggle" name="<?php echo esc_attr( $name_for( 'powerpress' ) ); ?>" value="1" <?php checked( $show['powerpress'] ); ?> />
+							<?php esc_html_e( 'Add these episodes to this site’s PowerPress podcast feed', 'powerpush' ); ?>
 						</label>
-						<div class="pod2wp-powerpress-options" <?php echo $show['powerpress'] ? '' : 'style="display:none;"'; ?>>
+						<div class="powerpush-powerpress-options" <?php echo $show['powerpress'] ? '' : 'style="display:none;"'; ?>>
 							<label>
 								<input type="checkbox" name="<?php echo esc_attr( $name_for( 'powerpress_alternates' ) ); ?>" value="1" <?php checked( $show['powerpress_alternates'] ); ?> />
-								<?php esc_html_e( 'Include alternate enclosures, such as HLS video', 'pod2wp' ); ?>
+								<?php esc_html_e( 'Include alternate enclosures, such as HLS video', 'powerpush' ); ?>
 							</label>
-							<p class="description"><?php esc_html_e( 'Takes effect the next time this show syncs. This makes a second public feed for the same show, so keep submitting only one of them to podcast directories. Every show with this on shares the one PowerPress feed.', 'pod2wp' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Takes effect the next time this show syncs. This makes a second public feed for the same show, so keep submitting only one of them to podcast directories. Every show with this on shares the one PowerPress feed.', 'powerpush' ); ?></p>
 							<?php if ( ! PowerPress::is_active() ) : ?>
-								<p class="pod2wp-error"><?php esc_html_e( 'PowerPress isn’t active on this site, so this has no effect yet. Activate PowerPress, then sync.', 'pod2wp' ); ?></p>
+								<p class="powerpush-error"><?php esc_html_e( 'PowerPress isn’t active on this site, so this has no effect yet. Activate PowerPress, then sync.', 'powerpush' ); ?></p>
 							<?php elseif ( $show['powerpress'] ) : ?>
 								<p class="description">
 									<?php
 									printf(
 										/* translators: %s: PowerPress feed URL */
-										esc_html__( 'PowerPress feed: %s', 'pod2wp' ),
+										esc_html__( 'PowerPress feed: %s', 'powerpush' ),
 										'<code>' . esc_html( get_feed_link( PowerPress::FEED_SLUG ) ) . '</code>'
 									);
 									?>
@@ -776,20 +776,20 @@ class Admin {
 				</tr>
 			</table>
 
-			<p class="pod2wp-show-actions">
-				<button type="button" class="button pod2wp-preview-btn"><?php esc_html_e( 'Preview Feed', 'pod2wp' ); ?></button>
+			<p class="powerpush-show-actions">
+				<button type="button" class="button powerpush-preview-btn"><?php esc_html_e( 'Preview Feed', 'powerpush' ); ?></button>
 				<?php if ( $is_saved ) : ?>
-					<button type="button" class="button button-primary pod2wp-sync-btn"><?php esc_html_e( 'Sync Now', 'pod2wp' ); ?></button>
+					<button type="button" class="button button-primary powerpush-sync-btn"><?php esc_html_e( 'Sync Now', 'powerpush' ); ?></button>
 				<?php else : ?>
-					<em class="description"><?php esc_html_e( 'Save Settings to enable Sync Now for this show.', 'pod2wp' ); ?></em>
+					<em class="description"><?php esc_html_e( 'Save Settings to enable Sync Now for this show.', 'powerpush' ); ?></em>
 				<?php endif; ?>
-				<span class="spinner pod2wp-spinner" style="float:none;"></span>
+				<span class="spinner powerpush-spinner" style="float:none;"></span>
 			</p>
 
-			<div class="pod2wp-results"></div>
+			<div class="powerpush-results"></div>
 
 			<?php if ( $is_saved ) : ?>
-				<div class="pod2wp-stats">
+				<div class="powerpush-stats">
 					<?php self::render_stats_table( $show['id'] ); ?>
 				</div>
 			<?php endif; ?>
@@ -808,25 +808,25 @@ class Admin {
 
 		$last_sync = $stats['last_sync_time']
 			? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $stats['last_sync_time'] )
-			: __( 'Never', 'pod2wp' );
+			: __( 'Never', 'powerpush' );
 
 		$subscribe_count = count( Sync::get_subscribe_links( $show_id ) );
 		$funding_count   = count( Sync::get_funding_links( $show_id ) );
 		?>
 		<table class="widefat striped">
 			<tbody>
-				<tr><th><?php esc_html_e( 'Last sync', 'pod2wp' ); ?></th><td><?php echo esc_html( $last_sync ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Episodes found', 'pod2wp' ); ?></th><td><?php echo esc_html( $stats['found'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Created', 'pod2wp' ); ?></th><td><?php echo esc_html( $stats['created'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Updated', 'pod2wp' ); ?></th><td><?php echo esc_html( $stats['updated'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Skipped', 'pod2wp' ); ?></th><td><?php echo esc_html( $stats['skipped'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Already on this site (skipped)', 'pod2wp' ); ?></th><td><?php echo esc_html( $stats['native_skipped'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Subscribe links found', 'pod2wp' ); ?></th><td><?php echo esc_html( $subscribe_count ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Funding links found', 'pod2wp' ); ?></th><td><?php echo esc_html( $funding_count ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Last sync', 'powerpush' ); ?></th><td><?php echo esc_html( $last_sync ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Episodes found', 'powerpush' ); ?></th><td><?php echo esc_html( $stats['found'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Created', 'powerpush' ); ?></th><td><?php echo esc_html( $stats['created'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Updated', 'powerpush' ); ?></th><td><?php echo esc_html( $stats['updated'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Skipped', 'powerpush' ); ?></th><td><?php echo esc_html( $stats['skipped'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Already on this site (skipped)', 'powerpush' ); ?></th><td><?php echo esc_html( $stats['native_skipped'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Subscribe links found', 'powerpush' ); ?></th><td><?php echo esc_html( $subscribe_count ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Funding links found', 'powerpush' ); ?></th><td><?php echo esc_html( $funding_count ); ?></td></tr>
 			</tbody>
 		</table>
 		<?php if ( ! empty( $stats['error'] ) ) : ?>
-			<p class="pod2wp-error"><?php echo esc_html( $stats['error'] ); ?></p>
+			<p class="powerpush-error"><?php echo esc_html( $stats['error'] ); ?></p>
 		<?php endif; ?>
 		<?php
 	}

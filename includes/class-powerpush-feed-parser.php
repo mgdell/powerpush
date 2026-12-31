@@ -8,10 +8,10 @@
  * This is a proof of concept: it prioritizes compatibility with
  * well-formed podcast feeds over attempting to repair malformed ones.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -47,7 +47,7 @@ class Feed_Parser {
 		$url = esc_url_raw( trim( $url ) );
 
 		if ( empty( $url ) ) {
-			return new \WP_Error( 'pod2wp_no_url', __( 'No feed URL provided.', 'pod2wp' ) );
+			return new \WP_Error( 'powerpush_no_url', __( 'No feed URL provided.', 'powerpush' ) );
 		}
 
 		if ( ! function_exists( 'fetch_feed' ) ) {
@@ -60,9 +60,9 @@ class Feed_Parser {
 		remove_filter( 'wp_feed_cache_transient_lifetime', array( __CLASS__, 'cache_lifetime' ) );
 
 		if ( is_wp_error( $feed ) ) {
-			return new \WP_Error( 'pod2wp_fetch_failed', sprintf(
+			return new \WP_Error( 'powerpush_fetch_failed', sprintf(
 				/* translators: %s: underlying error message */
-				__( 'Could not read the podcast feed: %s', 'pod2wp' ),
+				__( 'Could not read the podcast feed: %s', 'powerpush' ),
 				$feed->get_error_message()
 			) );
 		}
@@ -144,7 +144,7 @@ class Feed_Parser {
 	 * }
 	 */
 	private static function parse_channel_extras( $url ) {
-		$cache_key = 'pod2wp_extras_' . md5( $url );
+		$cache_key = 'powerpush_extras_' . md5( $url );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -245,7 +245,7 @@ class Feed_Parser {
 
 	/**
 	 * Normalize a single SimplePie item into a plain array with everything
-	 * Pod2WP needs to store.
+	 * PowerPush needs to store.
 	 *
 	 * @param \SimplePie_Item $item            SimplePie item.
 	 * @param string          $podcast_artwork Channel-level artwork fallback.

@@ -1,12 +1,12 @@
 /**
- * Pod2WP admin screen: repeatable show panels — Add/Remove Show, the
+ * PowerPush admin screen: repeatable show panels — Add/Remove Show, the
  * destination-type toggle, and per-panel Preview Feed / Sync Now handlers.
  *
  * Feed content (titles, descriptions) originates from an external, admin
  * -supplied URL and is treated as untrusted: it is always inserted via
  * textContent, never innerHTML, so a hostile feed cannot inject markup.
  */
-/* global jQuery, Pod2WPAdmin */
+/* global jQuery, PowerPushAdmin */
 ( function ( $ ) {
 	'use strict';
 
@@ -22,22 +22,22 @@
 	}
 
 	function setBusy( panel, isBusy ) {
-		panel.find( '.pod2wp-preview-btn, .pod2wp-sync-btn' ).prop( 'disabled', isBusy );
-		panel.find( '.pod2wp-spinner' ).toggleClass( 'is-active', isBusy );
+		panel.find( '.powerpush-preview-btn, .powerpush-sync-btn' ).prop( 'disabled', isBusy );
+		panel.find( '.powerpush-spinner' ).toggleClass( 'is-active', isBusy );
 	}
 
 	function renderError( panel, message ) {
-		var wrap = panel.find( '.pod2wp-results' );
+		var wrap = panel.find( '.powerpush-results' );
 		wrap.empty();
 		wrap.append( el( 'div', 'notice notice-error', null ).append( el( 'p', null, message ) ) );
 	}
 
 	function renderPreview( panel, data ) {
-		var wrap = panel.find( '.pod2wp-results' ).empty();
-		var box = el( 'div', 'pod2wp-preview' );
+		var wrap = panel.find( '.powerpush-results' ).empty();
+		var box = el( 'div', 'powerpush-preview' );
 
 		var feed = data.feed || {};
-		box.appendChild( el( 'h3', null, feed.title || Pod2WPAdmin.i18n.genericError ) );
+		box.appendChild( el( 'h3', null, feed.title || PowerPushAdmin.i18n.genericError ) );
 		if ( feed.description ) {
 			box.appendChild( el( 'p', 'description', feed.description ) );
 		}
@@ -49,7 +49,7 @@
 			box.appendChild( el( 'p', null, feed.funding_links.length + ' funding link(s) found (podcast:funding).' ) );
 		}
 
-		var list = el( 'ul', 'pod2wp-preview-list' );
+		var list = el( 'ul', 'powerpush-preview-list' );
 		( data.sample_items || [] ).forEach( function ( item ) {
 			var li = el( 'li' );
 			li.appendChild( el( 'strong', null, item.title || '(untitled)' ) );
@@ -68,7 +68,7 @@
 				meta.push( 'HLS' );
 			}
 			if ( meta.length ) {
-				li.appendChild( el( 'span', 'pod2wp-preview-meta', ' — ' + meta.join( ', ' ) ) );
+				li.appendChild( el( 'span', 'powerpush-preview-meta', ' — ' + meta.join( ', ' ) ) );
 			}
 			list.appendChild( li );
 		} );
@@ -78,7 +78,7 @@
 	}
 
 	function renderSyncStats( panel, stats, subscribeCount, fundingCount ) {
-		var wrap = panel.find( '.pod2wp-results' ).empty();
+		var wrap = panel.find( '.powerpush-results' ).empty();
 		var box = el( 'div', 'notice notice-success' );
 		box.appendChild(
 			el(
@@ -94,7 +94,7 @@
 		// -specific label first since e.g. "Subscribe links found" also
 		// contains the substring "found", and "Already on this site
 		// (skipped)" also contains the substring "skipped".
-		panel.find( '.pod2wp-stats table tbody tr' ).each( function () {
+		panel.find( '.powerpush-stats table tbody tr' ).each( function () {
 			var label = $( this ).find( 'th' ).text().trim().toLowerCase();
 			var cell  = $( this ).find( 'td' );
 			if ( label.indexOf( 'subscribe' ) !== -1 ) {
@@ -125,7 +125,7 @@
 	 */
 	function makeIndexCounter() {
 		var max = -1;
-		$( '#pod2wp-shows-list .pod2wp-show-id-field' ).each( function () {
+		$( '#powerpush-shows-list .powerpush-show-id-field' ).each( function () {
 			var match = ( $( this ).attr( 'name' ) || '' ).match( /shows\[(\d+)\]/ );
 			if ( match ) {
 				max = Math.max( max, parseInt( match[ 1 ], 10 ) );
@@ -137,76 +137,76 @@
 	$( function () {
 		var nextIndex = makeIndexCounter();
 
-		$( '#pod2wp-add-show' ).on( 'click', function () {
-			var template = $( '#pod2wp-show-template' ).html();
+		$( '#powerpush-add-show' ).on( 'click', function () {
+			var template = $( '#powerpush-show-template' ).html();
 			if ( ! template ) {
 				return;
 			}
 			var html = template.split( '__INDEX__' ).join( String( nextIndex++ ) );
-			$( '#pod2wp-shows-list' ).append( html );
+			$( '#powerpush-shows-list' ).append( html );
 		} );
 
-		$( '#pod2wp-shows-list' ).on( 'click', '.pod2wp-remove-show', function () {
-			$( this ).closest( '.pod2wp-show-panel' ).remove();
+		$( '#powerpush-shows-list' ).on( 'click', '.powerpush-remove-show', function () {
+			$( this ).closest( '.powerpush-show-panel' ).remove();
 		} );
 
-		$( '#pod2wp-shows-list' ).on( 'change', '.pod2wp-destination-radio', function () {
-			var panel = $( this ).closest( '.pod2wp-show-panel' );
-			panel.find( '.pod2wp-post-type-name-row' ).toggle( 'cpt' === $( this ).val() );
+		$( '#powerpush-shows-list' ).on( 'change', '.powerpush-destination-radio', function () {
+			var panel = $( this ).closest( '.powerpush-show-panel' );
+			panel.find( '.powerpush-post-type-name-row' ).toggle( 'cpt' === $( this ).val() );
 		} );
 
-		$( '#pod2wp-shows-list' ).on( 'change', '.pod2wp-powerpress-toggle', function () {
-			$( this ).closest( '.pod2wp-show-panel' ).find( '.pod2wp-powerpress-options' ).toggle( this.checked );
+		$( '#powerpush-shows-list' ).on( 'change', '.powerpush-powerpress-toggle', function () {
+			$( this ).closest( '.powerpush-show-panel' ).find( '.powerpush-powerpress-options' ).toggle( this.checked );
 		} );
 
-		$( '#pod2wp-shows-list' ).on( 'click', '.pod2wp-preview-btn', function () {
-			var panel   = $( this ).closest( '.pod2wp-show-panel' );
-			var feedUrl = panel.find( '.pod2wp-feed-url' ).val();
+		$( '#powerpush-shows-list' ).on( 'click', '.powerpush-preview-btn', function () {
+			var panel   = $( this ).closest( '.powerpush-show-panel' );
+			var feedUrl = panel.find( '.powerpush-feed-url' ).val();
 
 			setBusy( panel, true );
-			panel.find( '.pod2wp-results' ).empty();
+			panel.find( '.powerpush-results' ).empty();
 
-			$.post( Pod2WPAdmin.ajaxUrl, {
-				action: 'pod2wp_preview_feed',
-				nonce: Pod2WPAdmin.nonce,
+			$.post( PowerPushAdmin.ajaxUrl, {
+				action: 'powerpush_preview_feed',
+				nonce: PowerPushAdmin.nonce,
 				feed_url: feedUrl,
 			} )
 				.done( function ( response ) {
 					if ( response && response.success ) {
 						renderPreview( panel, response.data );
 					} else {
-						renderError( panel, ( response && response.data && response.data.message ) || Pod2WPAdmin.i18n.genericError );
+						renderError( panel, ( response && response.data && response.data.message ) || PowerPushAdmin.i18n.genericError );
 					}
 				} )
 				.fail( function () {
-					renderError( panel, Pod2WPAdmin.i18n.genericError );
+					renderError( panel, PowerPushAdmin.i18n.genericError );
 				} )
 				.always( function () {
 					setBusy( panel, false );
 				} );
 		} );
 
-		$( '#pod2wp-shows-list' ).on( 'click', '.pod2wp-sync-btn', function () {
-			var panel  = $( this ).closest( '.pod2wp-show-panel' );
+		$( '#powerpush-shows-list' ).on( 'click', '.powerpush-sync-btn', function () {
+			var panel  = $( this ).closest( '.powerpush-show-panel' );
 			var showId = panel.data( 'show-id' );
 
 			setBusy( panel, true );
-			panel.find( '.pod2wp-results' ).empty();
+			panel.find( '.powerpush-results' ).empty();
 
-			$.post( Pod2WPAdmin.ajaxUrl, {
-				action: 'pod2wp_sync_now',
-				nonce: Pod2WPAdmin.nonce,
+			$.post( PowerPushAdmin.ajaxUrl, {
+				action: 'powerpush_sync_now',
+				nonce: PowerPushAdmin.nonce,
 				show_id: showId,
 			} )
 				.done( function ( response ) {
 					if ( response && response.success ) {
 						renderSyncStats( panel, response.data.stats, response.data.subscribe_count, response.data.funding_count );
 					} else {
-						renderError( panel, ( response && response.data && response.data.message ) || Pod2WPAdmin.i18n.genericError );
+						renderError( panel, ( response && response.data && response.data.message ) || PowerPushAdmin.i18n.genericError );
 					}
 				} )
 				.fail( function () {
-					renderError( panel, Pod2WPAdmin.i18n.genericError );
+					renderError( panel, PowerPushAdmin.i18n.genericError );
 				} )
 				.always( function () {
 					setBusy( panel, false );

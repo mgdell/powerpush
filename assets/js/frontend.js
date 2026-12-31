@@ -1,20 +1,20 @@
 /**
- * Pod2WP front-end player: Watch Video / Listen to Audio toggle, and HLS
+ * PowerPush front-end player: Watch Video / Listen to Audio toggle, and HLS
  * playback via the native <video> element where supported, falling back to
  * hls.js (loaded only on pages that actually contain an HLS stream — see
- * Pod2WP\Renderer::maybe_enqueue_assets()).
+ * PowerPush\Renderer::maybe_enqueue_assets()).
  */
 /* global Hls */
 ( function () {
 	'use strict';
 
 	function initTabs( root ) {
-		var tabs = root.querySelectorAll( '[data-pod2wp-tab]' );
+		var tabs = root.querySelectorAll( '[data-powerpush-tab]' );
 		if ( ! tabs.length ) {
 			return;
 		}
 
-		// When a video source exists alongside a raw audio track, Pod2WP
+		// When a video source exists alongside a raw audio track, PowerPush
 		// renders ONE shared <video> element for both tabs (see
 		// Renderer::render_shortcode()) so switching never stops or
 		// restarts playback — nothing to keep in sync since it's the same
@@ -23,7 +23,7 @@
 		// progress bar (native <video controls> don't render usable
 		// buttons when squished down small, so audio mode doesn't rely on
 		// them at all — see initAudioUI()).
-		var sharedPanel = root.querySelector( '[data-pod2wp-panel="video"][data-pod2wp-shared]' );
+		var sharedPanel = root.querySelector( '[data-powerpush-panel="video"][data-powerpush-shared]' );
 
 		if ( sharedPanel ) {
 			initAudioUI( sharedPanel );
@@ -31,7 +31,7 @@
 
 		tabs.forEach( function ( tab ) {
 			tab.addEventListener( 'click', function () {
-				var target = tab.getAttribute( 'data-pod2wp-tab' );
+				var target = tab.getAttribute( 'data-powerpush-tab' );
 
 				tabs.forEach( function ( t ) {
 					var isActive = t === tab;
@@ -40,7 +40,7 @@
 				} );
 
 				if ( sharedPanel ) {
-					sharedPanel.classList.toggle( 'pod2wp-episode__panel--audio-view', 'audio' === target );
+					sharedPanel.classList.toggle( 'powerpush-episode__panel--audio-view', 'audio' === target );
 				}
 			} );
 		} );
@@ -53,19 +53,19 @@
 	 * started from the (visible) native controls in "Watch Video" mode.
 	 *
 	 * @param {Element} panel The shared panel containing both the <video>
-	 *                        and the .pod2wp-episode__audio-ui bar.
+	 *                        and the .powerpush-episode__audio-ui bar.
 	 */
 	function initAudioUI( panel ) {
 		var video = panel.querySelector( 'video' );
-		var ui    = panel.querySelector( '.pod2wp-episode__audio-ui' );
+		var ui    = panel.querySelector( '.powerpush-episode__audio-ui' );
 		if ( ! video || ! ui ) {
 			return;
 		}
 
-		var playBtn  = ui.querySelector( '.pod2wp-episode__audio-play' );
-		var progress = ui.querySelector( '.pod2wp-episode__audio-progress' );
-		var fill     = ui.querySelector( '.pod2wp-episode__audio-progress-fill' );
-		var timeEl   = ui.querySelector( '.pod2wp-episode__audio-time' );
+		var playBtn  = ui.querySelector( '.powerpush-episode__audio-play' );
+		var progress = ui.querySelector( '.powerpush-episode__audio-progress' );
+		var fill     = ui.querySelector( '.powerpush-episode__audio-progress-fill' );
+		var timeEl   = ui.querySelector( '.powerpush-episode__audio-time' );
 
 		function formatTime( seconds ) {
 			if ( ! isFinite( seconds ) || seconds < 0 ) {
@@ -142,14 +142,14 @@
 			}
 
 			var notice = document.createElement( 'p' );
-			notice.className = 'pod2wp-episode__hls-unsupported';
+			notice.className = 'powerpush-episode__hls-unsupported';
 			notice.textContent = 'Your browser cannot play this video stream.';
 			video.insertAdjacentElement( 'afterend', notice );
 		} );
 	}
 
 	document.addEventListener( 'DOMContentLoaded', function () {
-		document.querySelectorAll( '.pod2wp-episode' ).forEach( function ( root ) {
+		document.querySelectorAll( '.powerpush-episode' ).forEach( function ( root ) {
 			initTabs( root );
 			initHls( root );
 		} );
