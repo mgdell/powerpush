@@ -3,10 +3,10 @@
  * Core bootstrap class. Wires up the other components and handles
  * activation / deactivation. Contains no business logic itself.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -38,9 +38,11 @@ class Plugin {
 	 * Wire up the components. Runs on every request (plugins_loaded).
 	 */
 	private function setup() {
+		Upgrade::init();
 		CPT::init();
 		Renderer::init();
 		Cron::init();
+		PowerPress::init();
 
 		if ( is_admin() ) {
 			Admin::init();
@@ -56,6 +58,10 @@ class Plugin {
 	 * feed or schedule automatic sync (auto sync defaults to disabled).
 	 */
 	public static function activate() {
+		// WordPress's init action has already fired by the time a plugin is
+		// activated, so this can't wait for Upgrade's own hook.
+		Upgrade::run();
+
 		// Triggers the one-time legacy-settings migration if needed, and
 		// makes sure the shows/stats options exist.
 		Admin::get_shows();
@@ -68,7 +74,7 @@ class Plugin {
 	/**
 	 * Deactivation callback.
 	 *
-	 * Clears any scheduled Pod2WP cron event. Does not delete posts,
+	 * Clears any scheduled PowerPush cron event. Does not delete posts,
 	 * post meta, or settings — deactivation is not uninstall.
 	 */
 	public static function deactivate() {

@@ -10,10 +10,10 @@
  * Never downloads media: only the remote enclosure/artwork URLs from the
  * authoritative podcast feed are stored and referenced.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -21,36 +21,36 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Sync {
 
-	const META_MANAGED          = '_pod2wp_managed';
-	const META_SHOW_ID           = '_pod2wp_show_id';
-	const META_GUID              = '_pod2wp_guid';
-	const META_LOCKED            = '_pod2wp_sync_locked';
-	const META_HASH              = '_pod2wp_content_hash';
-	const META_ENCLOSURE_URL     = '_pod2wp_enclosure_url';
-	const META_ENCLOSURE_TYPE    = '_pod2wp_enclosure_type';
-	const META_ENCLOSURE_LEN     = '_pod2wp_enclosure_length';
-	const META_EPISODE_ART       = '_pod2wp_episode_artwork';
-	const META_PODCAST_ART       = '_pod2wp_podcast_artwork';
-	const META_EPISODE_NUMBER    = '_pod2wp_episode_number';
-	const META_SEASON_NUMBER     = '_pod2wp_season_number';
-	const META_EPISODE_TYPE      = '_pod2wp_episode_type';
-	const META_DURATION          = '_pod2wp_duration';
-	const META_EXPLICIT          = '_pod2wp_explicit';
-	const META_TRANSCRIPTS       = '_pod2wp_transcripts';
-	const META_CHAPTERS_URL      = '_pod2wp_chapters_url';
-	const META_ALT_ENCLOSURES    = '_pod2wp_alt_enclosures';
-	const META_PUBDATE           = '_pod2wp_pubdate';
-	const META_GUID_IS_FALLBACK  = '_pod2wp_guid_is_fallback';
-	const META_SOURCE_FEED_URL   = '_pod2wp_source_feed_url';
+	const META_MANAGED          = '_powerpush_managed';
+	const META_SHOW_ID           = '_powerpush_show_id';
+	const META_GUID              = '_powerpush_guid';
+	const META_LOCKED            = '_powerpush_sync_locked';
+	const META_HASH              = '_powerpush_content_hash';
+	const META_ENCLOSURE_URL     = '_powerpush_enclosure_url';
+	const META_ENCLOSURE_TYPE    = '_powerpush_enclosure_type';
+	const META_ENCLOSURE_LEN     = '_powerpush_enclosure_length';
+	const META_EPISODE_ART       = '_powerpush_episode_artwork';
+	const META_PODCAST_ART       = '_powerpush_podcast_artwork';
+	const META_EPISODE_NUMBER    = '_powerpush_episode_number';
+	const META_SEASON_NUMBER     = '_powerpush_season_number';
+	const META_EPISODE_TYPE      = '_powerpush_episode_type';
+	const META_DURATION          = '_powerpush_duration';
+	const META_EXPLICIT          = '_powerpush_explicit';
+	const META_TRANSCRIPTS       = '_powerpush_transcripts';
+	const META_CHAPTERS_URL      = '_powerpush_chapters_url';
+	const META_ALT_ENCLOSURES    = '_powerpush_alt_enclosures';
+	const META_PUBDATE           = '_powerpush_pubdate';
+	const META_GUID_IS_FALLBACK  = '_powerpush_guid_is_fallback';
+	const META_SOURCE_FEED_URL   = '_powerpush_source_feed_url';
 
 	/**
 	 * Sync stats, RawVoice subscribe links, and Podcasting 2.0 funding
 	 * links are all podcast-level, so each option stores a map of
 	 * show_id => data rather than a single flat value.
 	 */
-	const OPTION_STATS           = 'pod2wp_sync_stats';
-	const OPTION_SUBSCRIBE_LINKS = 'pod2wp_subscribe_links';
-	const OPTION_FUNDING_LINKS   = 'pod2wp_funding_links';
+	const OPTION_STATS           = 'powerpush_sync_stats';
+	const OPTION_SUBSCRIBE_LINKS = 'powerpush_subscribe_links';
+	const OPTION_FUNDING_LINKS   = 'powerpush_funding_links';
 
 	/**
 	 * Run a full sync against a single show's configured feed.
@@ -62,7 +62,7 @@ class Sync {
 		$feed_url = trim( $show['feed_url'] );
 
 		if ( empty( $feed_url ) ) {
-			$error = new \WP_Error( 'pod2wp_no_feed', __( 'No feed URL is configured yet.', 'pod2wp' ) );
+			$error = new \WP_Error( 'powerpush_no_feed', __( 'No feed URL is configured yet.', 'powerpush' ) );
 			self::save_stats( $show['id'], array( 'error' => $error->get_error_message() ) );
 			return $error;
 		}
@@ -123,7 +123,7 @@ class Sync {
 		$existing    = self::find_existing_post( $uid, $post_type, $show['id'] );
 
 		if ( ! $existing && self::find_native_post_id( $item ) ) {
-			// This episode is already represented by a real, non-Pod2WP
+			// This episode is already represented by a real, non-PowerPush
 			// post on this same site — e.g. one PowerPress created when
 			// this WordPress install is also where the feed itself is
 			// hosted. Importing it again would duplicate it, so skip
@@ -150,6 +150,10 @@ class Sync {
 			if ( '1' === get_post_meta( $existing, self::META_LOCKED, true ) ) {
 				return 'skipped';
 			}
+
+			// Before the unchanged check below, so turning the option on
+			// also reaches already-imported episodes.
+			PowerPress::sync_post( $existing, $item, $show );
 
 			$hash     = self::compute_hash( $item );
 			$old_hash = get_post_meta( $existing, self::META_HASH, true );
@@ -202,6 +206,7 @@ class Sync {
 
 		$hash = self::compute_hash( $item );
 		self::write_meta( $new_id, $item, $show['id'], $uid, $is_fallback, $hash, $feed_url );
+		PowerPress::sync_post( $new_id, $item, $show );
 
 		return 'created';
 	}
@@ -216,7 +221,7 @@ class Sync {
 	 */
 	private static function build_content( $item ) {
 		$description = wp_kses_post( $item['description'] );
-		return "[pod2wp_episode]\n\n" . $description;
+		return "[powerpush_episode]\n\n" . $description;
 	}
 
 	/**
@@ -227,11 +232,11 @@ class Sync {
 	 */
 	private static function sanitize_title( $title ) {
 		$title = sanitize_text_field( $title );
-		return '' !== $title ? $title : __( 'Untitled Episode', 'pod2wp' );
+		return '' !== $title ? $title : __( 'Untitled Episode', 'powerpush' );
 	}
 
 	/**
-	 * Write/refresh all Pod2WP post meta for an imported episode.
+	 * Write/refresh all PowerPush post meta for an imported episode.
 	 *
 	 * @param int    $post_id     Post ID.
 	 * @param array  $item        Normalized item.
@@ -332,14 +337,14 @@ class Sync {
 		}
 
 		if ( ! empty( $item['enclosure_url'] ) ) {
-			return 'pod2wp-fallback-' . md5( $item['enclosure_url'] );
+			return 'powerpush-fallback-' . md5( $item['enclosure_url'] );
 		}
 
 		if ( ! empty( $item['link'] ) ) {
-			return 'pod2wp-fallback-' . md5( $item['link'] );
+			return 'powerpush-fallback-' . md5( $item['link'] );
 		}
 
-		return 'pod2wp-fallback-' . md5( $item['title'] . '|' . $item['pubdate'] );
+		return 'powerpush-fallback-' . md5( $item['title'] . '|' . $item['pubdate'] );
 	}
 
 	/**
@@ -365,6 +370,7 @@ class Sync {
 					array(
 						'key'   => self::META_GUID,
 						'value' => $uid,
+						'type'  => 'BINARY', // GUIDs are case-sensitive; MySQL's default comparison isn't.
 					),
 					array(
 						'key'   => self::META_SHOW_ID,
@@ -387,6 +393,7 @@ class Sync {
 				'post_status'    => 'any',
 				'meta_key'       => self::META_GUID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 				'meta_value'     => $uid, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'meta_type'      => 'BINARY',
 				'fields'         => 'ids',
 				'posts_per_page' => 1,
 				'no_found_rows'  => true,
@@ -398,23 +405,31 @@ class Sync {
 
 	/**
 	 * Detect whether a feed item is already represented by a real,
-	 * non-Pod2WP post on this same WordPress site — e.g. a PowerPress post,
-	 * when this install is also where the podcast's feed itself is hosted.
+	 * non-PowerPush post on this same WordPress site — e.g. a PowerPress post,
+	 * when this install is also where the podcast's feed itself is hosted,
+	 * or one brought in earlier by PowerPress's own RSS importer.
 	 *
-	 * Only ever matches when the item's GUID or link is on this site's own
-	 * domain, so it's a safe no-op for the common case of importing a feed
-	 * hosted elsewhere. Checks two signals, in order:
-	 *  1. WordPress's standard GUID "shortlink" format, `?p={post ID}` —
+	 * Checks three signals, in order. The last two only apply when the
+	 * item's GUID or link is on this site's own domain:
+	 *  1. The GUID WordPress stored with the post. The importer keeps the
+	 *     source feed's GUID there, and for the site's own posts it still
+	 *     matches after the site's domain has changed.
+	 *  2. WordPress's standard GUID "shortlink" format, `?p={post ID}` —
 	 *     what WordPress itself puts in a post's <guid> regardless of the
 	 *     site's permalink structure, so this is reliable for any
 	 *     WordPress-generated feed (PowerPress included).
-	 *  2. url_to_postid() on the item's <link>, for feeds whose GUID isn't
+	 *  3. url_to_postid() on the item's <link>, for feeds whose GUID isn't
 	 *     in that shortlink form.
 	 *
 	 * @param array $item Normalized item.
 	 * @return int Matching post ID, or 0 if none.
 	 */
 	private static function find_native_post_id( $item ) {
+		$post_id = self::find_native_post_by_guid( $item['guid'] );
+		if ( $post_id ) {
+			return $post_id;
+		}
+
 		$candidates = array_filter( array( $item['guid'], $item['link'] ) );
 
 		foreach ( $candidates as $url ) {
@@ -435,10 +450,48 @@ class Sync {
 				continue;
 			}
 			if ( '1' === get_post_meta( $post_id, self::META_MANAGED, true ) ) {
-				continue; // Already a Pod2WP-managed post — handled by find_existing_post() instead.
+				continue; // Already a PowerPush-managed post — handled by find_existing_post() instead.
 			}
 
 			return $post_id;
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Find a non-PowerPush post by the exact GUID WordPress stored with it.
+	 *
+	 * @param string $guid Feed item GUID.
+	 * @return int Matching post ID, or 0 if none.
+	 */
+	private static function find_native_post_by_guid( $guid ) {
+		global $wpdb;
+
+		$guid = trim( (string) $guid );
+		if ( '' === $guid ) {
+			return 0;
+		}
+
+		// WordPress stores its own GUIDs with "&" escaped.
+		$forms = array( $guid, str_replace( '&', '&#038;', $guid ), str_replace( '&', '&amp;', $guid ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WP_Query can't search by GUID.
+		$posts = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, guid FROM {$wpdb->posts}
+				WHERE guid IN ( %s, %s, %s )
+				AND post_type NOT IN ( 'revision', 'attachment' )
+				AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' )",
+				$forms
+			)
+		);
+
+		foreach ( $posts as $post ) {
+			// The database compares case-insensitively; GUIDs are not.
+			if ( in_array( $post->guid, $forms, true ) && '1' !== get_post_meta( $post->ID, self::META_MANAGED, true ) ) {
+				return (int) $post->ID;
+			}
 		}
 
 		return 0;

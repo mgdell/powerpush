@@ -2,11 +2,11 @@
 /**
  * Uninstall handler.
  *
- * Removes only Pod2WP's own settings/stats options. Imported posts and
+ * Removes only PowerPush's own settings/stats options. Imported posts and
  * their meta are left untouched — uninstalling the plugin should not
  * delete the user's content.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
@@ -14,8 +14,9 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 delete_option( 'pod2wp_settings' ); // Pre-multi-show legacy option.
-delete_option( 'pod2wp_shows' );
-delete_option( 'pod2wp_auto_sync' );
-delete_option( 'pod2wp_sync_stats' );
-delete_option( 'pod2wp_subscribe_links' );
-delete_option( 'pod2wp_funding_links' );
+delete_option( 'powerpush_upgraded' );
+delete_option( 'powerpush_shows' );
+delete_option( 'powerpush_auto_sync' );
+delete_option( 'powerpush_sync_stats' );
+delete_option( 'powerpush_subscribe_links' );
+delete_option( 'powerpush_funding_links' );

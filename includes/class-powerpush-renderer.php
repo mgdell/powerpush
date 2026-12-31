@@ -1,6 +1,6 @@
 <?php
 /**
- * Front-end rendering: the [pod2wp_episode] shortcode and the conditional
+ * Front-end rendering: the [powerpush_episode] shortcode and the conditional
  * enqueueing of its CSS/JS (including hls.js, which is only loaded on pages
  * that actually contain an HLS stream).
  *
@@ -10,10 +10,10 @@
  * places the show notes immediately below the shortcode in the post's own
  * content — rendering them again here would duplicate them on the page.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -32,7 +32,8 @@ class Renderer {
 	 * Hook registration.
 	 */
 	public static function init() {
-		add_shortcode( 'pod2wp_episode', array( __CLASS__, 'render_shortcode' ) );
+		add_shortcode( 'powerpush_episode', array( __CLASS__, 'render_shortcode' ) );
+		add_shortcode( 'pod2wp_episode', array( __CLASS__, 'render_shortcode' ) ); // Old name, still in existing posts.
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'maybe_enqueue_assets' ) );
 		add_action( 'add_meta_boxes', array( __CLASS__, 'add_lock_meta_box' ) );
 		add_action( 'save_post', array( __CLASS__, 'save_lock_meta_box' ), 10, 2 );
@@ -59,7 +60,7 @@ class Renderer {
 		$needs_hls    = false;
 
 		foreach ( $wp_query->posts as $queried_post ) {
-			if ( ! has_shortcode( $queried_post->post_content, 'pod2wp_episode' ) ) {
+			if ( ! has_shortcode( $queried_post->post_content, 'powerpush_episode' ) && ! has_shortcode( $queried_post->post_content, 'pod2wp_episode' ) ) {
 				continue;
 			}
 			$needs_assets = true;
@@ -74,51 +75,48 @@ class Renderer {
 		}
 
 		wp_enqueue_style(
-			'pod2wp-frontend',
-			POD2WP_PLUGIN_URL . 'assets/css/frontend.css',
+			'powerpush-frontend',
+			POWERPUSH_PLUGIN_URL . 'assets/css/frontend.css',
 			array(),
-			POD2WP_VERSION
+			POWERPUSH_VERSION
 		);
 
 		$script_deps = array();
 
 		if ( $needs_hls ) {
-			$hls_src = apply_filters( 'pod2wp_hls_js_src', self::DEFAULT_HLS_JS_SRC );
+			$hls_src = apply_filters( 'powerpush_hls_js_src', self::DEFAULT_HLS_JS_SRC );
+			$hls_src = apply_filters_deprecated( 'pod2wp_hls_js_src', array( $hls_src ), '0.9.0', 'powerpush_hls_js_src' );
 
-			wp_register_script( 'pod2wp-hls-js', $hls_src, array(), null, true );
-			wp_enqueue_script( 'pod2wp-hls-js' );
-			wp_scripts()->add_data( 'pod2wp-hls-js', 'crossorigin', 'anonymous' );
+			wp_register_script( 'powerpush-hls-js', $hls_src, array(), null, true );
+			wp_enqueue_script( 'powerpush-hls-js' );
+			wp_scripts()->add_data( 'powerpush-hls-js', 'crossorigin', 'anonymous' );
 
-			$script_deps[] = 'pod2wp-hls-js';
+			$script_deps[] = 'powerpush-hls-js';
 		}
 
 		wp_register_script(
-			'pod2wp-frontend',
-			POD2WP_PLUGIN_URL . 'assets/js/frontend.js',
+			'powerpush-frontend',
+			POWERPUSH_PLUGIN_URL . 'assets/js/frontend.js',
 			$script_deps,
-			POD2WP_VERSION,
+			POWERPUSH_VERSION,
 			true
 		);
-		wp_enqueue_script( 'pod2wp-frontend' );
+		wp_enqueue_script( 'powerpush-frontend' );
 	}
 
 	/**
-	 * Resolve which video source a post should play, and whether hls.js is
-	 * actually needed for it.
+	 * Resolve which video sources a post can play.
 	 *
-	 * A direct, browser-playable source (the main enclosure if it's video,
-	 * or a non-HLS `video/*` alternate enclosure) is always preferred over
-	 * HLS: HLS via hls.js fetches the playlist/segments itself with
-	 * fetch()/XHR, which enforces CORS, while a plain <video src> does not.
-	 * Many podcast hosts serve HLS segments without CORS headers (they're
-	 * built for native players, not JS-driven fetches), so a direct source
-	 * is both simpler and more reliable whenever the feed offers one. HLS
-	 * is used only when no direct video alternate exists.
+	 * HLS is preferred whenever the feed offers it, since it adapts to the
+	 * viewer's connection. A direct source (the main enclosure if it's
+	 * video, or a non-HLS `video/*` alternate enclosure) is then the
+	 * fallback: hls.js fetches the stream itself, which fails on hosts that
+	 * don't send CORS headers, while a plain <video src> always works.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return array {
 	 *     @type array|null $direct  ['url','type'] for a directly playable video, or null.
-	 *     @type string     $hls_url HLS (.m3u8) URL, or '' if none / not needed.
+	 *     @type string     $hls_url HLS (.m3u8) URL, or '' if none.
 	 * }
 	 */
 	private static function resolve_video( $post_id ) {
@@ -150,12 +148,6 @@ class Renderer {
 			}
 		}
 
-		// HLS is only actually used (and only then does hls.js need loading)
-		// when there's no direct alternative.
-		if ( $direct ) {
-			$hls_url = '';
-		}
-
 		return array(
 			'direct'  => $direct,
 			'hls_url' => $hls_url,
@@ -181,23 +173,29 @@ class Renderer {
 	}
 
 	/**
-	 * Render the [pod2wp_episode] shortcode.
+	 * Render the [powerpush_episode] shortcode.
 	 *
 	 * @param array $atts Shortcode attributes ('id' optional).
 	 * @return string
 	 */
 	public static function render_shortcode( $atts ) {
-		$atts = shortcode_atts( array( 'id' => 0 ), $atts, 'pod2wp_episode' );
+		$atts = shortcode_atts( array( 'id' => 0 ), $atts, 'powerpush_episode' );
 
 		$post_id = $atts['id'] ? (int) $atts['id'] : get_the_ID();
 		if ( ! $post_id ) {
 			return '';
 		}
 
+		// In a feed, PowerPress supplies the media itself; the player card
+		// would only add its buttons and links to the episode's show notes.
+		if ( is_feed() && PowerPress::is_fed( $post_id ) ) {
+			return '';
+		}
+
 		$is_managed = '1' === get_post_meta( $post_id, Sync::META_MANAGED, true );
 		if ( ! $is_managed ) {
 			if ( current_user_can( 'manage_options' ) ) {
-				return '<p class="pod2wp-notice">' . esc_html__( 'Pod2WP: this post has no imported episode data.', 'pod2wp' ) . '</p>';
+				return '<p class="powerpush-notice">' . esc_html__( 'PowerPush: this post has no imported episode data.', 'powerpush' ) . '</p>';
 			}
 			return '';
 		}
@@ -252,43 +250,44 @@ class Renderer {
 		// of sync since it's literally the same element the whole time.
 		$shared_player = $has_audio && $has_video;
 
-		$uid = 'pod2wp-episode-' . $post_id . '-' . wp_unique_id();
+		$uid = 'powerpush-episode-' . $post_id . '-' . wp_unique_id();
 
 		ob_start();
 		?>
-		<div class="pod2wp-episode" id="<?php echo esc_attr( $uid ); ?>">
+		<div class="powerpush-episode" id="<?php echo esc_attr( $uid ); ?>">
 			<?php if ( $artwork ) : ?>
-				<div class="pod2wp-episode__art">
+				<div class="powerpush-episode__art">
 					<img src="<?php echo esc_url( $artwork ); ?>" alt="<?php echo esc_attr( $title ); ?>" loading="lazy" />
 				</div>
 			<?php endif; ?>
 
-			<div class="pod2wp-episode__body">
-				<h3 class="pod2wp-episode__title"><?php echo esc_html( $title ); ?></h3>
+			<div class="powerpush-episode__body">
+				<h3 class="powerpush-episode__title"><?php echo esc_html( $title ); ?></h3>
 
 				<?php if ( $duration ) : ?>
-					<p class="pod2wp-episode__duration"><?php echo esc_html( self::format_duration( $duration ) ); ?></p>
+					<p class="powerpush-episode__duration"><?php echo esc_html( self::format_duration( $duration ) ); ?></p>
 				<?php endif; ?>
 
 				<?php if ( $has_audio && $has_video ) : ?>
-					<div class="pod2wp-episode__tabs" role="tablist">
-						<button type="button" class="pod2wp-episode__tab is-active" data-pod2wp-tab="video" role="tab" aria-selected="true">
-							<?php esc_html_e( 'Watch Video', 'pod2wp' ); ?>
+					<div class="powerpush-episode__tabs" role="tablist">
+						<button type="button" class="powerpush-episode__tab is-active" data-powerpush-tab="video" role="tab" aria-selected="true">
+							<?php esc_html_e( 'Watch Video', 'powerpush' ); ?>
 						</button>
-						<button type="button" class="pod2wp-episode__tab" data-pod2wp-tab="audio" role="tab" aria-selected="false">
-							<?php esc_html_e( 'Listen to Audio', 'pod2wp' ); ?>
+						<button type="button" class="powerpush-episode__tab" data-powerpush-tab="audio" role="tab" aria-selected="false">
+							<?php esc_html_e( 'Listen to Audio', 'powerpush' ); ?>
 						</button>
 					</div>
 				<?php endif; ?>
 
 				<?php if ( $has_video ) : ?>
-					<div class="pod2wp-episode__panel" data-pod2wp-panel="video" <?php echo $shared_player ? 'data-pod2wp-shared="1"' : ''; ?>>
+					<div class="powerpush-episode__panel" data-powerpush-panel="video" <?php echo $shared_player ? 'data-powerpush-shared="1"' : ''; ?>>
 						<?php if ( $hls_url ) : ?>
-							<video class="pod2wp-episode__video" controls preload="none" data-hls-src="<?php echo esc_url( $hls_url ); ?>"
+							<video class="powerpush-episode__video" controls preload="none" data-hls-src="<?php echo esc_url( $hls_url ); ?>"
+								<?php if ( $video_src ) : ?>data-fallback-src="<?php echo esc_url( $video_src ); ?>"<?php endif; ?>
 								<?php if ( $artwork ) : ?>poster="<?php echo esc_url( $artwork ); ?>"<?php endif; ?>>
 							</video>
 						<?php else : ?>
-							<video class="pod2wp-episode__video" controls preload="none"
+							<video class="powerpush-episode__video" controls preload="none"
 								<?php if ( $artwork ) : ?>poster="<?php echo esc_url( $artwork ); ?>"<?php endif; ?>>
 								<source src="<?php echo esc_url( $video_src ); ?>" type="<?php echo esc_attr( $video_type ); ?>" />
 							</video>
@@ -305,27 +304,27 @@ class Renderer {
 							 * bar drives it via JS. See frontend.js initAudioUI().
 							 */
 							?>
-							<div class="pod2wp-episode__audio-ui">
-								<button type="button" class="pod2wp-episode__audio-play" aria-label="<?php esc_attr_e( 'Play', 'pod2wp' ); ?>">&#9654;</button>
-								<div class="pod2wp-episode__audio-progress">
-									<div class="pod2wp-episode__audio-progress-fill"></div>
+							<div class="powerpush-episode__audio-ui">
+								<button type="button" class="powerpush-episode__audio-play" aria-label="<?php esc_attr_e( 'Play', 'powerpush' ); ?>"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg></button>
+								<div class="powerpush-episode__audio-progress">
+									<div class="powerpush-episode__audio-progress-fill"></div>
 								</div>
-								<span class="pod2wp-episode__audio-time">0:00</span>
+								<span class="powerpush-episode__audio-time">0:00</span>
 							</div>
 						<?php endif; ?>
 					</div>
 				<?php endif; ?>
 
 				<?php if ( $has_audio && ! $shared_player ) : ?>
-					<div class="pod2wp-episode__panel" data-pod2wp-panel="audio">
-						<audio class="pod2wp-episode__audio" controls preload="none">
+					<div class="powerpush-episode__panel" data-powerpush-panel="audio">
+						<audio class="powerpush-episode__audio" controls preload="none">
 							<source src="<?php echo esc_url( $enclosure_url ); ?>" type="<?php echo esc_attr( $enclosure_type ); ?>" />
 						</audio>
 					</div>
 				<?php endif; ?>
 
 				<?php if ( ! empty( $transcripts ) || $chapters_url ) : ?>
-					<ul class="pod2wp-episode__links">
+					<ul class="powerpush-episode__links">
 						<?php foreach ( $transcripts as $t ) : ?>
 							<?php if ( empty( $t['url'] ) ) { continue; } ?>
 							<li>
@@ -337,7 +336,7 @@ class Renderer {
 						<?php if ( $chapters_url ) : ?>
 							<li>
 								<a href="<?php echo esc_url( $chapters_url ); ?>" target="_blank" rel="noopener noreferrer">
-									<?php esc_html_e( 'Chapters', 'pod2wp' ); ?>
+									<?php esc_html_e( 'Chapters', 'powerpush' ); ?>
 								</a>
 							</li>
 						<?php endif; ?>
@@ -345,9 +344,9 @@ class Renderer {
 				<?php endif; ?>
 
 				<?php if ( ! empty( $subscribe_links ) ) : ?>
-					<div class="pod2wp-episode__subscribe">
-						<span class="pod2wp-episode__subscribe-label"><?php esc_html_e( 'Subscribe:', 'pod2wp' ); ?></span>
-						<ul class="pod2wp-episode__links">
+					<div class="powerpush-episode__subscribe">
+						<span class="powerpush-episode__subscribe-label"><?php esc_html_e( 'Subscribe:', 'powerpush' ); ?></span>
+						<ul class="powerpush-episode__links">
 							<?php foreach ( $subscribe_links as $link ) : ?>
 								<?php if ( empty( $link['url'] ) ) { continue; } ?>
 								<li>
@@ -361,11 +360,11 @@ class Renderer {
 				<?php endif; ?>
 
 				<?php if ( ! empty( $funding_links ) ) : ?>
-					<div class="pod2wp-episode__funding">
+					<div class="powerpush-episode__funding">
 						<?php foreach ( $funding_links as $link ) : ?>
 							<?php if ( empty( $link['url'] ) ) { continue; } ?>
-							<a class="pod2wp-episode__funding-link" href="<?php echo esc_url( $link['url'] ); ?>" target="_blank" rel="noopener noreferrer">
-								<?php echo esc_html( ! empty( $link['label'] ) ? $link['label'] : __( 'Support the Show', 'pod2wp' ) ); ?>
+							<a class="powerpush-episode__funding-link" href="<?php echo esc_url( $link['url'] ); ?>" target="_blank" rel="noopener noreferrer">
+								<?php echo esc_html( ! empty( $link['label'] ) ? $link['label'] : __( 'Support the Show', 'powerpush' ) ); ?>
 							</a>
 						<?php endforeach; ?>
 					</div>
@@ -400,10 +399,10 @@ class Renderer {
 
 		if ( $type ) {
 			/* translators: %s: transcript format, e.g. VTT */
-			return sprintf( __( 'Transcript (%s)', 'pod2wp' ), $type );
+			return sprintf( __( 'Transcript (%s)', 'powerpush' ), $type );
 		}
 
-		return __( 'Transcript', 'pod2wp' );
+		return __( 'Transcript', 'powerpush' );
 	}
 
 	/**
@@ -416,23 +415,23 @@ class Renderer {
 	 */
 	private static function subscribe_label( $type ) {
 		$labels = array(
-			'feed'        => __( 'RSS', 'pod2wp' ),
-			'rss'         => __( 'RSS', 'pod2wp' ),
-			'itunes'      => __( 'Apple Podcasts', 'pod2wp' ),
-			'google'      => __( 'Google Podcasts', 'pod2wp' ),
-			'googleplay'  => __( 'Google Podcasts', 'pod2wp' ),
-			'spotify'     => __( 'Spotify', 'pod2wp' ),
-			'stitcher'    => __( 'Stitcher', 'pod2wp' ),
-			'android'     => __( 'Android', 'pod2wp' ),
-			'email'       => __( 'Email', 'pod2wp' ),
-			'deezer'      => __( 'Deezer', 'pod2wp' ),
-			'iheartradio' => __( 'iHeartRadio', 'pod2wp' ),
-			'pcindex'     => __( 'Podcast Index', 'pod2wp' ),
-			'tunein'      => __( 'TuneIn', 'pod2wp' ),
-			'youtube'     => __( 'YouTube', 'pod2wp' ),
-			'amazon'      => __( 'Amazon Music', 'pod2wp' ),
-			'pocketcasts' => __( 'Pocket Casts', 'pod2wp' ),
-			'overcast'    => __( 'Overcast', 'pod2wp' ),
+			'feed'        => __( 'RSS', 'powerpush' ),
+			'rss'         => __( 'RSS', 'powerpush' ),
+			'itunes'      => __( 'Apple Podcasts', 'powerpush' ),
+			'google'      => __( 'Google Podcasts', 'powerpush' ),
+			'googleplay'  => __( 'Google Podcasts', 'powerpush' ),
+			'spotify'     => __( 'Spotify', 'powerpush' ),
+			'stitcher'    => __( 'Stitcher', 'powerpush' ),
+			'android'     => __( 'Android', 'powerpush' ),
+			'email'       => __( 'Email', 'powerpush' ),
+			'deezer'      => __( 'Deezer', 'powerpush' ),
+			'iheartradio' => __( 'iHeartRadio', 'powerpush' ),
+			'pcindex'     => __( 'Podcast Index', 'powerpush' ),
+			'tunein'      => __( 'TuneIn', 'powerpush' ),
+			'youtube'     => __( 'YouTube', 'powerpush' ),
+			'amazon'      => __( 'Amazon Music', 'powerpush' ),
+			'pocketcasts' => __( 'Pocket Casts', 'powerpush' ),
+			'overcast'    => __( 'Overcast', 'powerpush' ),
 		);
 
 		$key = strtolower( (string) $type );
@@ -464,14 +463,14 @@ class Renderer {
 	}
 
 	/**
-	 * Add the "Pod2WP" meta box (sync-lock checkbox + read-only source info)
+	 * Add the "PowerPush" meta box (sync-lock checkbox + read-only source info)
 	 * to imported episode edit screens only.
 	 */
 	public static function add_lock_meta_box() {
 		foreach ( Admin::get_managed_post_types() as $screen ) {
 			add_meta_box(
-				'pod2wp-sync',
-				__( 'Pod2WP', 'pod2wp' ),
+				'powerpush-sync',
+				__( 'PowerPush', 'powerpush' ),
 				array( __CLASS__, 'render_lock_meta_box' ),
 				$screen,
 				'side',
@@ -482,17 +481,17 @@ class Renderer {
 
 	/**
 	 * Render the meta box. Only shows meaningful content for posts that
-	 * Pod2WP actually imported; otherwise explains it's not managed.
+	 * PowerPush actually imported; otherwise explains it's not managed.
 	 *
 	 * @param \WP_Post $post Current post.
 	 */
 	public static function render_lock_meta_box( $post ) {
 		$is_managed = '1' === get_post_meta( $post->ID, Sync::META_MANAGED, true );
 
-		wp_nonce_field( 'pod2wp_save_lock', 'pod2wp_lock_nonce' );
+		wp_nonce_field( 'powerpush_save_lock', 'powerpush_lock_nonce' );
 
 		if ( ! $is_managed ) {
-			echo '<p>' . esc_html__( 'This post was not imported by Pod2WP.', 'pod2wp' ) . '</p>';
+			echo '<p>' . esc_html__( 'This post was not imported by PowerPush.', 'powerpush' ) . '</p>';
 			return;
 		}
 
@@ -502,18 +501,18 @@ class Renderer {
 		?>
 		<p>
 			<label>
-				<input type="checkbox" name="pod2wp_sync_locked" value="1" <?php checked( $locked ); ?> />
-				<?php esc_html_e( 'Stop Pod2WP from updating this post', 'pod2wp' ); ?>
+				<input type="checkbox" name="powerpush_sync_locked" value="1" <?php checked( $locked ); ?> />
+				<?php esc_html_e( 'Stop PowerPush from updating this post', 'powerpush' ); ?>
 			</label>
 		</p>
 		<p class="description">
-			<?php esc_html_e( 'When checked, future syncs will skip this post instead of overwriting your edits. The post is never deleted by a sync either way.', 'pod2wp' ); ?>
+			<?php esc_html_e( 'When checked, future syncs will skip this post instead of overwriting your edits. The post is never deleted by a sync either way.', 'powerpush' ); ?>
 		</p>
 		<p class="description">
-			<strong><?php esc_html_e( 'Managed by Pod2WP', 'pod2wp' ); ?></strong><br />
-			<?php esc_html_e( 'Episode GUID:', 'pod2wp' ); ?> <code><?php echo esc_html( $guid ); ?></code>
+			<strong><?php esc_html_e( 'Managed by PowerPush', 'powerpush' ); ?></strong><br />
+			<?php esc_html_e( 'Episode GUID:', 'powerpush' ); ?> <code><?php echo esc_html( $guid ); ?></code>
 			<?php if ( $enclosure_url ) : ?>
-				<br /><?php esc_html_e( 'Enclosure:', 'pod2wp' ); ?> <code><?php echo esc_html( $enclosure_url ); ?></code>
+				<br /><?php esc_html_e( 'Enclosure:', 'powerpush' ); ?> <code><?php echo esc_html( $enclosure_url ); ?></code>
 			<?php endif; ?>
 		</p>
 		<?php
@@ -526,7 +525,7 @@ class Renderer {
 	 * @param \WP_Post $post    Post object.
 	 */
 	public static function save_lock_meta_box( $post_id, $post ) {
-		if ( ! isset( $_POST['pod2wp_lock_nonce'] ) || ! wp_verify_nonce( wp_unslash( $_POST['pod2wp_lock_nonce'] ), 'pod2wp_save_lock' ) ) {
+		if ( ! isset( $_POST['powerpush_lock_nonce'] ) || ! wp_verify_nonce( wp_unslash( $_POST['powerpush_lock_nonce'] ), 'powerpush_save_lock' ) ) {
 			return;
 		}
 
@@ -546,7 +545,7 @@ class Renderer {
 			return;
 		}
 
-		$locked = isset( $_POST['pod2wp_sync_locked'] ) && '1' === $_POST['pod2wp_sync_locked'];
+		$locked = isset( $_POST['powerpush_sync_locked'] ) && '1' === $_POST['powerpush_sync_locked'];
 		update_post_meta( $post_id, Sync::META_LOCKED, $locked ? '1' : '' );
 	}
 }

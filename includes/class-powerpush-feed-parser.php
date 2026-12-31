@@ -8,10 +8,10 @@
  * This is a proof of concept: it prioritizes compatibility with
  * well-formed podcast feeds over attempting to repair malformed ones.
  *
- * @package Pod2WP
+ * @package PowerPush
  */
 
-namespace Pod2WP;
+namespace PowerPush;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -47,7 +47,7 @@ class Feed_Parser {
 		$url = esc_url_raw( trim( $url ) );
 
 		if ( empty( $url ) ) {
-			return new \WP_Error( 'pod2wp_no_url', __( 'No feed URL provided.', 'pod2wp' ) );
+			return new \WP_Error( 'powerpush_no_url', __( 'No feed URL provided.', 'powerpush' ) );
 		}
 
 		if ( ! function_exists( 'fetch_feed' ) ) {
@@ -60,9 +60,9 @@ class Feed_Parser {
 		remove_filter( 'wp_feed_cache_transient_lifetime', array( __CLASS__, 'cache_lifetime' ) );
 
 		if ( is_wp_error( $feed ) ) {
-			return new \WP_Error( 'pod2wp_fetch_failed', sprintf(
+			return new \WP_Error( 'powerpush_fetch_failed', sprintf(
 				/* translators: %s: underlying error message */
-				__( 'Could not read the podcast feed: %s', 'pod2wp' ),
+				__( 'Could not read the podcast feed: %s', 'powerpush' ),
 				$feed->get_error_message()
 			) );
 		}
@@ -144,7 +144,7 @@ class Feed_Parser {
 	 * }
 	 */
 	private static function parse_channel_extras( $url ) {
-		$cache_key = 'pod2wp_extras_' . md5( $url );
+		$cache_key = 'powerpush_extras_' . md5( $url );
 		$cached    = get_transient( $cache_key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -245,7 +245,7 @@ class Feed_Parser {
 
 	/**
 	 * Normalize a single SimplePie item into a plain array with everything
-	 * Pod2WP needs to store.
+	 * PowerPush needs to store.
 	 *
 	 * @param \SimplePie_Item $item            SimplePie item.
 	 * @param string          $podcast_artwork Channel-level artwork fallback.
@@ -334,6 +334,7 @@ class Feed_Parser {
 			'transcripts'     => $transcripts,
 			'chapters_url'    => $chapters_url,
 			'alt_enclosures'  => $alt_enclosures,
+			'powerpress'      => self::parse_powerpress_fields( $item ),
 		);
 	}
 
@@ -440,6 +441,58 @@ class Feed_Parser {
 		}
 
 		return $alternates;
+	}
+
+	/**
+	 * Extra detail only the PowerPress integration needs: alternates with
+	 * every attribute and their sources still grouped (the player's own
+	 * list above is flattened), and the episode type.
+	 *
+	 * Kept separate, and out of Sync::compute_hash(), so adding it doesn't
+	 * mark every already-imported episode as changed.
+	 *
+	 * @param \SimplePie_Item $item SimplePie item.
+	 * @return array ['episode_type' => string, 'alternates' => array].
+	 */
+	private static function parse_powerpress_fields( $item ) {
+		$alternates = array();
+		$raw        = $item->get_item_tags( self::NS_PODCAST, 'alternateEnclosure' );
+
+		foreach ( is_array( $raw ) ? $raw : array() as $alt ) {
+			$sources  = array();
+			$children = isset( $alt['child'][ self::NS_PODCAST ]['source'] ) ? $alt['child'][ self::NS_PODCAST ]['source'] : array();
+			foreach ( $children as $source ) {
+				$uri = self::attrib_value( $source, 'uri' );
+				if ( empty( $uri ) ) {
+					continue;
+				}
+				$source_type = self::attrib_value( $source, 'contentType' );
+				$sources[]   = array(
+					'uri'  => $uri,
+					'type' => $source_type ? $source_type : self::infer_type_from_url( $uri ),
+				);
+			}
+
+			if ( empty( $sources ) ) {
+				continue;
+			}
+
+			$type      = self::attrib_value( $alt, 'type' );
+			$alternate = array(
+				'type'    => $type ? $type : $sources[0]['type'],
+				'default' => 'true' === strtolower( (string) self::attrib_value( $alt, 'default' ) ),
+				'sources' => $sources,
+			);
+			foreach ( array( 'length', 'bitrate', 'height', 'title', 'lang', 'rel', 'codecs' ) as $name ) {
+				$alternate[ $name ] = (string) self::attrib_value( $alt, $name );
+			}
+			$alternates[] = $alternate;
+		}
+
+		return array(
+			'episode_type' => strtolower( trim( (string) self::first_tag_data( $item, self::NS_ITUNES, 'episodeType' ) ) ),
+			'alternates'   => $alternates,
+		);
 	}
 
 	/**
