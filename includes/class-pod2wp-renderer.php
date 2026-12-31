@@ -194,6 +194,12 @@ class Renderer {
 			return '';
 		}
 
+		// In a feed, PowerPress supplies the media itself; the player card
+		// would only add its buttons and links to the episode's show notes.
+		if ( is_feed() && PowerPress::is_fed( $post_id ) ) {
+			return '';
+		}
+
 		$is_managed = '1' === get_post_meta( $post_id, Sync::META_MANAGED, true );
 		if ( ! $is_managed ) {
 			if ( current_user_can( 'manage_options' ) ) {

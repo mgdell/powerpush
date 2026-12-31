@@ -57,6 +57,9 @@ class Admin {
 			'post_type_label' => '',
 			'default_status'  => 'draft', // 'draft' or 'publish'.
 			'import_count'    => 10,
+			// Optional: also fill in PowerPress's episode fields.
+			'powerpress'      => false,
+			'powerpress_alternates' => true,
 		);
 	}
 
@@ -419,10 +422,21 @@ class Admin {
 				'post_type_label' => $post_type_label,
 				'default_status'  => $default_status,
 				'import_count'    => $import_count,
+				'powerpress'      => ! empty( $row['powerpress'] ),
+				'powerpress_alternates' => ! empty( $row['powerpress_alternates'] ),
 			);
 		}
 
 		self::save_shows( $shows );
+
+		// A show that was switched off (or removed) comes back out of
+		// PowerPress right away, not at its next sync.
+		$still_on = wp_list_pluck( wp_list_filter( $shows, array( 'powerpress' => true ) ), 'id' );
+		foreach ( $existing_by_id as $id => $show ) {
+			if ( ! empty( $show['powerpress'] ) && ! in_array( $id, $still_on, true ) ) {
+				PowerPress::remove_show( $id );
+			}
+		}
 
 		$auto_sync_raw   = isset( $_POST['pod2wp_auto_sync'] ) ? sanitize_text_field( wp_unslash( $_POST['pod2wp_auto_sync'] ) ) : 'disabled';
 		$valid_auto_sync = array( 'disabled', 'hourly', 'twicedaily', 'daily' );
@@ -565,7 +579,7 @@ class Admin {
 		<div class="wrap pod2wp-admin">
 			<h1><?php esc_html_e( 'Pod2WP', 'pod2wp' ); ?></h1>
 			<p class="description">
-				<?php esc_html_e( 'Connects one or more existing podcast RSS feeds to this site and creates episode posts from them. Each feed remains its own single authoritative feed — Pod2WP never creates, replaces, or redirects a podcast feed.', 'pod2wp' ); ?>
+				<?php esc_html_e( 'Connects one or more existing podcast RSS feeds to this site and creates episode posts from them. Each feed remains its show’s authoritative feed — Pod2WP never generates a podcast feed of its own.', 'pod2wp' ); ?>
 			</p>
 
 			<?php if ( $saved ) : ?>
@@ -729,6 +743,35 @@ class Admin {
 					<td>
 						<input type="number" min="1" max="200" class="small-text" name="<?php echo esc_attr( $name_for( 'import_count' ) ); ?>" value="<?php echo esc_attr( $show['import_count'] ); ?>" />
 						<p class="description"><?php esc_html_e( 'How many of the most recent episodes to process on each sync of this show.', 'pod2wp' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'PowerPress', 'pod2wp' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" class="pod2wp-powerpress-toggle" name="<?php echo esc_attr( $name_for( 'powerpress' ) ); ?>" value="1" <?php checked( $show['powerpress'] ); ?> />
+							<?php esc_html_e( 'Add these episodes to this site’s PowerPress podcast feed', 'pod2wp' ); ?>
+						</label>
+						<div class="pod2wp-powerpress-options" <?php echo $show['powerpress'] ? '' : 'style="display:none;"'; ?>>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( $name_for( 'powerpress_alternates' ) ); ?>" value="1" <?php checked( $show['powerpress_alternates'] ); ?> />
+								<?php esc_html_e( 'Include alternate enclosures, such as HLS video', 'pod2wp' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'Takes effect the next time this show syncs. This makes a second public feed for the same show, so keep submitting only one of them to podcast directories. Every show with this on shares the one PowerPress feed.', 'pod2wp' ); ?></p>
+							<?php if ( ! PowerPress::is_active() ) : ?>
+								<p class="pod2wp-error"><?php esc_html_e( 'PowerPress isn’t active on this site, so this has no effect yet. Activate PowerPress, then sync.', 'pod2wp' ); ?></p>
+							<?php elseif ( $show['powerpress'] ) : ?>
+								<p class="description">
+									<?php
+									printf(
+										/* translators: %s: PowerPress feed URL */
+										esc_html__( 'PowerPress feed: %s', 'pod2wp' ),
+										'<code>' . esc_html( get_feed_link( PowerPress::FEED_SLUG ) ) . '</code>'
+									);
+									?>
+								</p>
+							<?php endif; ?>
+						</div>
 					</td>
 				</tr>
 			</table>

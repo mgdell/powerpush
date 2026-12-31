@@ -155,6 +155,10 @@
 			panel.find( '.pod2wp-post-type-name-row' ).toggle( 'cpt' === $( this ).val() );
 		} );
 
+		$( '#pod2wp-shows-list' ).on( 'change', '.pod2wp-powerpress-toggle', function () {
+			$( this ).closest( '.pod2wp-show-panel' ).find( '.pod2wp-powerpress-options' ).toggle( this.checked );
+		} );
+
 		$( '#pod2wp-shows-list' ).on( 'click', '.pod2wp-preview-btn', function () {
 			var panel   = $( this ).closest( '.pod2wp-show-panel' );
 			var feedUrl = panel.find( '.pod2wp-feed-url' ).val();

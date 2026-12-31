@@ -4,7 +4,7 @@ Tags: podcast, rss, episodes, hls, proof-of-concept
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 0.8.0
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,7 +19,7 @@ Pod2WP reads one or more existing, external podcast RSS feeds — each configure
 **Each show's original podcast RSS feed remains its own single authoritative feed.** Pod2WP:
 
 * Never generates a Pod2WP podcast feed.
-* Never adds imported media as WordPress RSS `<enclosure>` tags.
+* Never adds imported media as WordPress RSS `<enclosure>` tags, unless you turn on the optional PowerPress integration for a show (see "Filling in PowerPress" below).
 * Never modifies the site's existing podcast feed settings.
 * Never downloads or copies podcast media into the WordPress media library — only remote URLs from the source feed are stored and rendered.
 * Does not require PowerPress and does not assume any particular podcast host (e.g. Blubrry). Any standards-compliant podcast RSS feed should work.
@@ -62,7 +62,24 @@ A common real scenario: a site already has PowerPress-generated posts from its p
 
 This works because WordPress gives every post a stable GUID in the standard `?p={ID}` "shortlink" form regardless of permalink structure, and hosted feed publishers (Blubrry Publisher included) preserve that original GUID even when republishing an episode under a different `<link>`/enclosure URL — correct RSS behavior, since a GUID is meant to identify the episode, not its current hosting location. Pod2WP checks each item's GUID (falling back to its `<link>`) against this site's own domain; if it resolves to an existing, non-Pod2WP post here, that episode is skipped rather than imported again. It's a no-op — and safe to leave on — for the common case of importing a feed hosted on a different domain than this site.
 
+Pod2WP also compares each item's GUID with the one WordPress stored on every existing post. That covers episodes brought in earlier by PowerPress's own RSS importer (which keeps the source feed's GUIDs), and a site whose domain has changed since its older episodes were posted. Skipped episodes stay ordinary PowerPress posts, without Pod2WP's player.
+
 In practice this means: old episodes already posted via PowerPress stay exactly as they are (Pod2WP never touches or manages them), while new episodes published only through the hosted feed going forward get imported normally, with the video/HLS features PowerPress couldn't provide.
+
+= Filling in PowerPress (optional) =
+
+Each show has a **PowerPress** setting, off by default: "Add these episodes to this site's PowerPress podcast feed." When it's on and PowerPress is active, every sync also fills in PowerPress's own episode field, so PowerPress's feed (`/feed/podcast/`) carries the imported episodes: media file, duration, artwork, season/episode numbers, episode type, explicit rating, chapters, and one transcript (PowerPress holds one per episode; VTT is preferred, then SRT).
+
+A second switch, on by default, includes the feed's Podcasting 2.0 alternate enclosures, such as HLS video.
+
+* Pod2WP still generates no feed itself; PowerPress does. The result is a second public feed for the same show, so keep submitting only one of them to podcast directories.
+* Episodes keep their original GUIDs in this site's feeds, so apps don't treat them as new.
+* Works for regular posts and custom post types. If PowerPress's default channel is set to one specific post type, that choice is respected.
+* Turning it on takes effect at the next sync, for the episodes within "Episodes to import". Turning it off, or removing the show, takes that show's episodes out as soon as you save.
+* PowerPress fields you change by hand are never overwritten or removed, and an episode you remove from PowerPress stays removed. Saving a post without changing its PowerPress fields doesn't count as a change. To hand an episode back to Pod2WP, clear its PowerPress fields, then turn the show's PowerPress setting off, save, turn it back on, save, and sync.
+* Posts with "Stop Pod2WP from updating this post" checked are skipped by syncs.
+* Podcast-level settings (title, artwork, categories, number of episodes in the feed) are not imported; set those in PowerPress.
+* All shows with this on share PowerPress's one default feed.
 
 = Local edit protection =
 
@@ -124,6 +141,7 @@ Then in WP Admin: **Plugins → Add New → Upload Plugin**, choose `pod2wp.zip`
 * `includes/class-pod2wp-cpt.php` — registers one post type per show that uses a "Custom post type" destination, and redirects each show's archive feed route to its own authoritative feed.
 * `includes/class-pod2wp-feed-parser.php` — fetches a feed via `fetch_feed()`/SimplePie and normalizes each item, understanding the RSS enclosure, iTunes, Podcasting 2.0, `content:encoded`, and RawVoice (`subscribe`) namespaces. Stateless — takes a feed URL, knows nothing about shows.
 * `includes/class-pod2wp-sync.php` — turns normalized feed items into WordPress posts for one show at a time (`run_sync( $show )`): GUID+show-scoped duplicate lookup, change-hash based updates, meta storage (including which show a post belongs to), sync-lock handling, and per-show subscribe/funding-links and stats options.
+* `includes/class-pod2wp-powerpress.php` — the optional PowerPress integration: writes/removes PowerPress's episode field, adds custom post types to its feed, and keeps original GUIDs.
 * `includes/class-pod2wp-renderer.php` — the `[pod2wp_episode]` shortcode, conditional front-end asset loading (including hls.js only when needed), and the "Stop Pod2WP from updating this post" meta box (registered across every show's post type).
 * `includes/class-pod2wp-cron.php` — schedules/clears the optional WP-Cron auto-sync event (one shared schedule) using WordPress's built-in `hourly`/`twicedaily`/`daily` schedules; the callback loops every configured show.
 * `includes/class-pod2wp-admin.php` — the repeatable show-panel settings page, the show data model (`get_shows()`/`get_show()`/legacy-settings migration), its form handler, and the Preview Feed / Sync Now AJAX endpoints (nonce + `manage_options` gated, scoped to one show by ID).
@@ -139,7 +157,7 @@ Data flow: **Feed_Parser::parse()** (read-only, one feed URL) → **Sync::run_sy
 * No pagination/incremental fetch — each sync re-parses the whole feed (bounded by "Episodes to import").
 * Preview Feed samples up to 5 items for display; it is not a full validation report.
 * No handling for a feed that moves its GUIDs around (a GUID change on the source feed will be treated as a new episode).
-* The "already on this site" native-post detection relies on the feed's GUID (or link) carrying a recognizable WordPress reference — it won't catch a native post whose podcast plugin generated a genuinely different GUID scheme, or one on a site reachable under a different domain than `home_url()` (e.g. a domain change without updating WordPress's site URL).
+* The "already on this site" native-post detection relies on the feed keeping each episode's original GUID (or a link to this site). If the feed gives an existing episode a genuinely different GUID, it will be imported as a new post.
 * RawVoice subscribe links are recognized under the two namespace URIs seen in practice (`https://blubrry.com/developer/rawvoice-rss/` and the older `http://www.rawvoice.com/rawvoiceRssModule/`); a feed using a different URI for that namespace won't be picked up.
 * No admin UI for viewing/bulk-managing per-episode locks — the checkbox is per-post on the edit screen only.
 * Chapters are linked to, not rendered/parsed inline.
@@ -154,7 +172,7 @@ Data flow: **Feed_Parser::parse()** (read-only, one feed URL) → **Sync::run_sy
 
 = Does this replace my podcast's RSS feed? =
 
-No. Pod2WP only reads your existing feed. It never generates, replaces, or redirects a podcast feed, and it never adds WordPress RSS enclosures.
+No. Pod2WP only reads your existing feed. It never generates, replaces, or redirects a podcast feed. If you also use PowerPress, you can choose to add imported episodes to PowerPress's feed; that is off by default.
 
 = Does it download my audio/video files? =
 
@@ -165,6 +183,11 @@ No. Only the remote URLs from your feed are stored and referenced in the player;
 Your edits stay until the next sync updates that post again — unless you check "Stop Pod2WP from updating this post" on that post's edit screen, after which syncs will skip it entirely (but never delete it).
 
 == Changelog ==
+
+= 0.9.0 =
+* Add an optional, per-show PowerPress integration (off by default): syncing also fills in PowerPress's episode fields, so its podcast feed carries the imported episodes with their original GUIDs. Alternate enclosures such as HLS video have their own switch.
+* Skip episodes that PowerPress's own RSS importer already brought in, and existing posts on a site whose domain has since changed, instead of importing duplicates.
+* Fix: two episodes whose GUIDs differ only by upper/lower case are no longer treated as the same episode, which let one overwrite the other.
 
 = 0.8.0 =
 * Add global "Display options" switches (Settings page, alongside Automatic Sync) to turn the transcript links, chapters link, funding/donate button, and subscribe links row on or off independently. Applies to every show. These only control what the shortcode displays — Sync still always parses and stores the underlying `podcast:`/`rawvoice:` namespace data for every show, so turning a switch back on later takes effect immediately without a resync. All four default to on, so upgrading doesn't change anything until you actually flip one off.

@@ -9,8 +9,9 @@
  * intercepted and 301-redirected to that show's own authoritative podcast
  * feed (or, if none is configured yet, to the archive page itself).
  * WordPress's own feed template is never allowed to actually render for
- * any of these post types, so Pod2WP still never serves a second podcast
- * feed for any show.
+ * any of these post types, so Pod2WP itself never serves a second podcast
+ * feed for any show. (PowerPress's separate feed can include a show's
+ * episodes if that show opts in — see class-pod2wp-powerpress.php.)
  *
  * @package Pod2WP
  */
@@ -142,6 +143,12 @@ class CPT {
 		foreach ( Admin::get_shows() as $show ) {
 			if ( 'cpt' !== $show['destination'] || $show['post_type_slug'] !== $post_type ) {
 				continue;
+			}
+
+			// PowerPress's own podcast feed, set in PowerPress to this post
+			// type: the show has opted in, so let it render.
+			if ( ! empty( $show['powerpress'] ) && PowerPress::is_active() && PowerPress::FEED_SLUG === get_query_var( 'feed' ) ) {
+				return;
 			}
 
 			$target = ! empty( $show['feed_url'] ) ? $show['feed_url'] : get_post_type_archive_link( $post_type );

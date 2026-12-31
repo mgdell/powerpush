@@ -151,6 +151,10 @@ class Sync {
 				return 'skipped';
 			}
 
+			// Before the unchanged check below, so turning the option on
+			// also reaches already-imported episodes.
+			PowerPress::sync_post( $existing, $item, $show );
+
 			$hash     = self::compute_hash( $item );
 			$old_hash = get_post_meta( $existing, self::META_HASH, true );
 			if ( $hash === $old_hash ) {
@@ -202,6 +206,7 @@ class Sync {
 
 		$hash = self::compute_hash( $item );
 		self::write_meta( $new_id, $item, $show['id'], $uid, $is_fallback, $hash, $feed_url );
+		PowerPress::sync_post( $new_id, $item, $show );
 
 		return 'created';
 	}
@@ -365,6 +370,7 @@ class Sync {
 					array(
 						'key'   => self::META_GUID,
 						'value' => $uid,
+						'type'  => 'BINARY', // GUIDs are case-sensitive; MySQL's default comparison isn't.
 					),
 					array(
 						'key'   => self::META_SHOW_ID,
@@ -387,6 +393,7 @@ class Sync {
 				'post_status'    => 'any',
 				'meta_key'       => self::META_GUID, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 				'meta_value'     => $uid, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'meta_type'      => 'BINARY',
 				'fields'         => 'ids',
 				'posts_per_page' => 1,
 				'no_found_rows'  => true,
@@ -399,22 +406,30 @@ class Sync {
 	/**
 	 * Detect whether a feed item is already represented by a real,
 	 * non-Pod2WP post on this same WordPress site — e.g. a PowerPress post,
-	 * when this install is also where the podcast's feed itself is hosted.
+	 * when this install is also where the podcast's feed itself is hosted,
+	 * or one brought in earlier by PowerPress's own RSS importer.
 	 *
-	 * Only ever matches when the item's GUID or link is on this site's own
-	 * domain, so it's a safe no-op for the common case of importing a feed
-	 * hosted elsewhere. Checks two signals, in order:
-	 *  1. WordPress's standard GUID "shortlink" format, `?p={post ID}` —
+	 * Checks three signals, in order. The last two only apply when the
+	 * item's GUID or link is on this site's own domain:
+	 *  1. The GUID WordPress stored with the post. The importer keeps the
+	 *     source feed's GUID there, and for the site's own posts it still
+	 *     matches after the site's domain has changed.
+	 *  2. WordPress's standard GUID "shortlink" format, `?p={post ID}` —
 	 *     what WordPress itself puts in a post's <guid> regardless of the
 	 *     site's permalink structure, so this is reliable for any
 	 *     WordPress-generated feed (PowerPress included).
-	 *  2. url_to_postid() on the item's <link>, for feeds whose GUID isn't
+	 *  3. url_to_postid() on the item's <link>, for feeds whose GUID isn't
 	 *     in that shortlink form.
 	 *
 	 * @param array $item Normalized item.
 	 * @return int Matching post ID, or 0 if none.
 	 */
 	private static function find_native_post_id( $item ) {
+		$post_id = self::find_native_post_by_guid( $item['guid'] );
+		if ( $post_id ) {
+			return $post_id;
+		}
+
 		$candidates = array_filter( array( $item['guid'], $item['link'] ) );
 
 		foreach ( $candidates as $url ) {
@@ -439,6 +454,44 @@ class Sync {
 			}
 
 			return $post_id;
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Find a non-Pod2WP post by the exact GUID WordPress stored with it.
+	 *
+	 * @param string $guid Feed item GUID.
+	 * @return int Matching post ID, or 0 if none.
+	 */
+	private static function find_native_post_by_guid( $guid ) {
+		global $wpdb;
+
+		$guid = trim( (string) $guid );
+		if ( '' === $guid ) {
+			return 0;
+		}
+
+		// WordPress stores its own GUIDs with "&" escaped.
+		$forms = array( $guid, str_replace( '&', '&#038;', $guid ), str_replace( '&', '&amp;', $guid ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WP_Query can't search by GUID.
+		$posts = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, guid FROM {$wpdb->posts}
+				WHERE guid IN ( %s, %s, %s )
+				AND post_type NOT IN ( 'revision', 'attachment' )
+				AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' )",
+				$forms
+			)
+		);
+
+		foreach ( $posts as $post ) {
+			// The database compares case-insensitively; GUIDs are not.
+			if ( in_array( $post->guid, $forms, true ) && '1' !== get_post_meta( $post->ID, self::META_MANAGED, true ) ) {
+				return (int) $post->ID;
+			}
 		}
 
 		return 0;

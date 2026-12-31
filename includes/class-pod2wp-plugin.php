@@ -41,6 +41,7 @@ class Plugin {
 		CPT::init();
 		Renderer::init();
 		Cron::init();
+		PowerPress::init();
 
 		if ( is_admin() ) {
 			Admin::init();

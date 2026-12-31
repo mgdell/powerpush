@@ -334,6 +334,7 @@ class Feed_Parser {
 			'transcripts'     => $transcripts,
 			'chapters_url'    => $chapters_url,
 			'alt_enclosures'  => $alt_enclosures,
+			'powerpress'      => self::parse_powerpress_fields( $item ),
 		);
 	}
 
@@ -440,6 +441,58 @@ class Feed_Parser {
 		}
 
 		return $alternates;
+	}
+
+	/**
+	 * Extra detail only the PowerPress integration needs: alternates with
+	 * every attribute and their sources still grouped (the player's own
+	 * list above is flattened), and the episode type.
+	 *
+	 * Kept separate, and out of Sync::compute_hash(), so adding it doesn't
+	 * mark every already-imported episode as changed.
+	 *
+	 * @param \SimplePie_Item $item SimplePie item.
+	 * @return array ['episode_type' => string, 'alternates' => array].
+	 */
+	private static function parse_powerpress_fields( $item ) {
+		$alternates = array();
+		$raw        = $item->get_item_tags( self::NS_PODCAST, 'alternateEnclosure' );
+
+		foreach ( is_array( $raw ) ? $raw : array() as $alt ) {
+			$sources  = array();
+			$children = isset( $alt['child'][ self::NS_PODCAST ]['source'] ) ? $alt['child'][ self::NS_PODCAST ]['source'] : array();
+			foreach ( $children as $source ) {
+				$uri = self::attrib_value( $source, 'uri' );
+				if ( empty( $uri ) ) {
+					continue;
+				}
+				$source_type = self::attrib_value( $source, 'contentType' );
+				$sources[]   = array(
+					'uri'  => $uri,
+					'type' => $source_type ? $source_type : self::infer_type_from_url( $uri ),
+				);
+			}
+
+			if ( empty( $sources ) ) {
+				continue;
+			}
+
+			$type      = self::attrib_value( $alt, 'type' );
+			$alternate = array(
+				'type'    => $type ? $type : $sources[0]['type'],
+				'default' => 'true' === strtolower( (string) self::attrib_value( $alt, 'default' ) ),
+				'sources' => $sources,
+			);
+			foreach ( array( 'length', 'bitrate', 'height', 'title', 'lang', 'rel', 'codecs' ) as $name ) {
+				$alternate[ $name ] = (string) self::attrib_value( $alt, $name );
+			}
+			$alternates[] = $alternate;
+		}
+
+		return array(
+			'episode_type' => strtolower( trim( (string) self::first_tag_data( $item, self::NS_ITUNES, 'episodeType' ) ) ),
+			'alternates'   => $alternates,
+		);
 	}
 
 	/**
