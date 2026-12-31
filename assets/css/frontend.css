@@ -197,7 +197,9 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.powerpush-episode__links {
+/* The .powerpush-episode prefixes below keep themes' own rules for links and
+   lists in post content from overriding these. */
+.powerpush-episode .powerpush-episode__links {
 	margin: 14px 0 0;
 	padding: 0;
 	list-style: none;
@@ -205,6 +207,12 @@
 	flex-wrap: wrap;
 	gap: 12px;
 	font-size: 0.9em;
+}
+
+.powerpush-episode .powerpush-episode__links li {
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }
 
 .powerpush-episode__subscribe {
@@ -220,7 +228,7 @@
 	font-size: 0.9em;
 }
 
-.powerpush-episode__subscribe .powerpush-episode__links {
+.powerpush-episode .powerpush-episode__subscribe .powerpush-episode__links {
 	margin: 0;
 }
 
@@ -231,7 +239,7 @@
 	gap: 8px;
 }
 
-.powerpush-episode__funding-link {
+.powerpush-episode a.powerpush-episode__funding-link {
 	display: inline-block;
 	padding: 6px 14px;
 	border-radius: 999px;
@@ -242,8 +250,8 @@
 	font-weight: 600;
 }
 
-.powerpush-episode__funding-link:hover,
-.powerpush-episode__funding-link:focus {
+.powerpush-episode a.powerpush-episode__funding-link:hover,
+.powerpush-episode a.powerpush-episode__funding-link:focus {
 	background: #b32d2e;
 	color: #fff;
 }

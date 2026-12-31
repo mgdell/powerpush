@@ -4,7 +4,7 @@ Tags: podcast, rss, episodes, hls, proof-of-concept
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 0.9.1
+Stable tag: 0.9.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -165,7 +165,7 @@ Data flow: **Feed_Parser::parse()** (read-only, one feed URL) → **Sync::run_sy
 * No admin UI for viewing/bulk-managing per-episode locks — the checkbox is per-post on the edit screen only.
 * Chapters are linked to, not rendered/parsed inline.
 * No block-editor block, no WP-CLI command, no multisite awareness, no WooCommerce integration — out of scope for this proof of concept by design.
-* hls.js is loaded from a public CDN (jsdelivr); the source URL is filterable (`powerpush_hls_js_src`) so a later revision can point it at a locally bundled copy instead.
+* hls.js 1.5.17 is bundled unmodified in `assets/js/vendor/` (Apache 2.0 license; source: https://github.com/video-dev/hls.js). Its URL is filterable (`powerpush_hls_js_src`).
 * Minimal error recovery: a feed fetch failure surfaces a message in the admin report rather than retrying automatically.
 * A show's custom post type *slug* is auto-generated and permanent (not directly editable) to guarantee it never collides or breaks existing permalinks; only its display name/labels can be changed after creation.
 * Removing a show (Remove Show + Save Settings) stops syncing it and un-registers its post type, but does not delete its already-imported posts — they remain in the database, just without an active post type registration, until the show is re-added (or manually cleaned up).
@@ -186,6 +186,17 @@ No. Only the remote URLs from your feed are stored and referenced in the player;
 Your edits stay until the next sync updates that post again — unless you check "Stop PowerPush from updating this post" on that post's edit screen, after which syncs will skip it entirely (but never delete it).
 
 == Changelog ==
+
+= 0.9.2 =
+* Security: shortcodes and blocks in a feed's show notes are no longer run by this site.
+* Security: embedding a draft, private or password-protected episode by ID no longer reveals it to people who can't view it.
+* Security: a show's feed can no longer overwrite another show's episodes by reusing their GUIDs.
+* Security: hls.js is now included in the plugin instead of being loaded from an outside server.
+* Security: every feed request now refuses private network addresses.
+* Fix: a failed Preview Feed or Sync Now shows its error message again.
+* Fix: backslashes in titles, show notes and GUIDs are kept.
+* Fix: themes no longer override the look of the funding button and the transcript and subscribe links.
+* Uninstalling also removes the display options.
 
 = 0.9.1 =
 * Fix: HLS video no longer shows a loading spinner before it's started. A play button is shown instead, and the stream isn't contacted until someone presses play.

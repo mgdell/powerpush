@@ -27,9 +27,9 @@
 	}
 
 	function renderError( panel, message ) {
-		var wrap = panel.find( '.powerpush-results' );
-		wrap.empty();
-		wrap.append( el( 'div', 'notice notice-error', null ).append( el( 'p', null, message ) ) );
+		var box = el( 'div', 'notice notice-error' );
+		box.appendChild( el( 'p', null, message ) );
+		panel.find( '.powerpush-results' ).empty().append( box );
 	}
 
 	function renderPreview( panel, data ) {

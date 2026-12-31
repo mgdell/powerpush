@@ -164,8 +164,8 @@ class Sync {
 			wp_update_post(
 				array(
 					'ID'            => $existing,
-					'post_title'    => self::sanitize_title( $item['title'] ),
-					'post_content'  => self::build_content( $item ),
+					'post_title'    => wp_slash( self::sanitize_title( $item['title'] ) ),
+					'post_content'  => wp_slash( self::build_content( $item ) ),
 					// Re-applied on every update (not just at creation) so
 					// an already-wrong date self-heals on the next sync,
 					// and so the post stays fully feed-driven like every
@@ -186,8 +186,9 @@ class Sync {
 
 		$postarr = array(
 			'post_type'     => $post_type,
-			'post_title'    => self::sanitize_title( $item['title'] ),
-			'post_content'  => self::build_content( $item ),
+			// wp_insert_post() expects slashed data and strips backslashes.
+			'post_title'    => wp_slash( self::sanitize_title( $item['title'] ) ),
+			'post_content'  => wp_slash( self::build_content( $item ) ),
 			'post_status'   => $post_status,
 			// $item['pubdate'] is GMT (see Feed_Parser::normalize_item());
 			// get_date_from_gmt() converts it to the site's configured
@@ -214,13 +215,22 @@ class Sync {
 	/**
 	 * Build the post_content: the shortcode first, then the episode's own
 	 * show notes as ordinary (sanitized) post content. Raw enclosure URLs
-	 * are never placed in visible content — only in post meta.
+	 * are never placed in visible content — only in post meta. Shortcodes and
+	 * blocks in the show notes are shown as text or dropped, never run.
 	 *
 	 * @param array $item Normalized item.
 	 * @return string
 	 */
 	private static function build_content( $item ) {
 		$description = wp_kses_post( $item['description'] );
+
+		// A feed must not be able to run this site's shortcodes or blocks.
+		// Block markup lives in HTML comments. Brackets become the hex
+		// entity because WordPress turns the decimal one back into "[".
+		$description = preg_replace( '/<!--.*?-->/s', '', $description );
+		$description = str_replace( '<!--', '&lt;!--', (string) $description );
+		$description = preg_replace( '/\[|&#0*91;/', '&#x5B;', $description );
+
 		return "[powerpush_episode]\n\n" . $description;
 	}
 
@@ -249,7 +259,7 @@ class Sync {
 	private static function write_meta( $post_id, $item, $show_id, $uid, $is_fallback, $hash, $feed_url ) {
 		update_post_meta( $post_id, self::META_MANAGED, '1' );
 		update_post_meta( $post_id, self::META_SHOW_ID, $show_id );
-		update_post_meta( $post_id, self::META_GUID, $uid );
+		update_post_meta( $post_id, self::META_GUID, wp_slash( $uid ) );
 		update_post_meta( $post_id, self::META_GUID_IS_FALLBACK, $is_fallback ? '1' : '' );
 		update_post_meta( $post_id, self::META_HASH, $hash );
 		update_post_meta( $post_id, self::META_SOURCE_FEED_URL, esc_url_raw( $feed_url ) );
@@ -354,7 +364,9 @@ class Sync {
 	 * GUID-only match within the same post type. The fallback matters for
 	 * posts imported before multi-show support existed and therefore have
 	 * no show-ID meta yet — without it, this update would otherwise create
-	 * a duplicate for every already-imported episode of that show.
+	 * a duplicate for every already-imported episode of that show. It never
+	 * returns another configured show's post, so one feed can't take over a
+	 * different show's episodes by reusing their GUIDs.
 	 *
 	 * @param string $uid       Unique identifier from generate_uid().
 	 * @param string $post_type Destination post type to search within.
@@ -395,12 +407,42 @@ class Sync {
 				'meta_value'     => $uid, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 				'meta_type'      => 'BINARY',
 				'fields'         => 'ids',
-				'posts_per_page' => 1,
+				'posts_per_page' => 20,
 				'no_found_rows'  => true,
 			)
 		);
 
-		return ! empty( $fallback->posts ) ? (int) $fallback->posts[0] : 0;
+		foreach ( $fallback->posts as $post_id ) {
+			if ( ! self::belongs_to_other_show( $post_id, $show_id ) ) {
+				return (int) $post_id;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Whether a post belongs to a different show that is still configured.
+	 * Two shows reading the same feed count as one, so its episodes aren't
+	 * imported twice.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $show_id ID of the show being synced.
+	 * @return bool
+	 */
+	private static function belongs_to_other_show( $post_id, $show_id ) {
+		$owner_id = (string) get_post_meta( $post_id, self::META_SHOW_ID, true );
+		if ( '' === $owner_id || $owner_id === $show_id ) {
+			return false;
+		}
+
+		$owner = Admin::get_show( $owner_id );
+		if ( ! $owner ) {
+			return false; // That show was removed (or removed and re-added).
+		}
+
+		$show = Admin::get_show( $show_id );
+		return ! $show || $owner['feed_url'] !== $show['feed_url'];
 	}
 
 	/**

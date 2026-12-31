@@ -155,12 +155,12 @@ class Feed_Parser {
 			'funding_links'   => array(),
 		);
 
-		$response = wp_remote_get( $url, array( 'timeout' => 15 ) );
+		$response = wp_safe_remote_get( $url, array( 'timeout' => 15 ) ); // Refuses private network addresses, like fetch_feed().
 		if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
 			$body = wp_remote_retrieve_body( $response );
 			if ( ! empty( $body ) ) {
 				$previous_setting = libxml_use_internal_errors( true );
-				$xml               = simplexml_load_string( $body );
+				$xml               = simplexml_load_string( $body, 'SimpleXMLElement', LIBXML_NONET );
 				libxml_use_internal_errors( $previous_setting );
 
 				if ( false !== $xml && isset( $xml->channel ) ) {

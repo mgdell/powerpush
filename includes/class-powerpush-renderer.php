@@ -22,11 +22,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Renderer {
 
 	/**
-	 * Filterable CDN URL for hls.js. Kept behind a single filter/constant so
-	 * a later revision can swap in a locally bundled copy without touching
-	 * the rendering logic.
+	 * Version of the bundled, unmodified copy of hls.js. Its URL can be
+	 * changed with the powerpush_hls_js_src filter.
 	 */
-	const DEFAULT_HLS_JS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+	const HLS_JS_VERSION = '1.5.17';
 
 	/**
 	 * Hook registration.
@@ -84,12 +83,11 @@ class Renderer {
 		$script_deps = array();
 
 		if ( $needs_hls ) {
-			$hls_src = apply_filters( 'powerpush_hls_js_src', self::DEFAULT_HLS_JS_SRC );
+			$hls_src = apply_filters( 'powerpush_hls_js_src', POWERPUSH_PLUGIN_URL . 'assets/js/vendor/hls.min.js' );
 			$hls_src = apply_filters_deprecated( 'pod2wp_hls_js_src', array( $hls_src ), '0.9.0', 'powerpush_hls_js_src' );
 
-			wp_register_script( 'powerpush-hls-js', $hls_src, array(), null, true );
+			wp_register_script( 'powerpush-hls-js', $hls_src, array(), self::HLS_JS_VERSION, true );
 			wp_enqueue_script( 'powerpush-hls-js' );
-			wp_scripts()->add_data( 'powerpush-hls-js', 'crossorigin', 'anonymous' );
 
 			$script_deps[] = 'powerpush-hls-js';
 		}
@@ -189,6 +187,10 @@ class Renderer {
 		// In a feed, PowerPress supplies the media itself; the player card
 		// would only add its buttons and links to the episode's show notes.
 		if ( is_feed() && PowerPress::is_fed( $post_id ) ) {
+			return '';
+		}
+
+		if ( ! self::can_show( $post_id ) ) {
 			return '';
 		}
 
@@ -403,6 +405,26 @@ class Renderer {
 		}
 
 		return __( 'Transcript', 'powerpush' );
+	}
+
+	/**
+	 * Whether the current visitor may see an episode embedded with
+	 * [powerpush_episode id="..."]. Without this, embedding a draft, private
+	 * or password-protected episode would reveal its title and media.
+	 *
+	 * @param int $post_id Episode post ID.
+	 * @return bool
+	 */
+	private static function can_show( $post_id ) {
+		if ( (int) get_the_ID() === $post_id ) {
+			return true; // The episode's own page: WordPress has already decided.
+		}
+
+		if ( is_post_publicly_viewable( $post_id ) ) {
+			return ! post_password_required( $post_id );
+		}
+
+		return current_user_can( 'read_post', $post_id );
 	}
 
 	/**
