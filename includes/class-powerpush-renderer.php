@@ -105,22 +105,18 @@ class Renderer {
 	}
 
 	/**
-	 * Resolve which video source a post should play, and whether hls.js is
-	 * actually needed for it.
+	 * Resolve which video sources a post can play.
 	 *
-	 * A direct, browser-playable source (the main enclosure if it's video,
-	 * or a non-HLS `video/*` alternate enclosure) is always preferred over
-	 * HLS: HLS via hls.js fetches the playlist/segments itself with
-	 * fetch()/XHR, which enforces CORS, while a plain <video src> does not.
-	 * Many podcast hosts serve HLS segments without CORS headers (they're
-	 * built for native players, not JS-driven fetches), so a direct source
-	 * is both simpler and more reliable whenever the feed offers one. HLS
-	 * is used only when no direct video alternate exists.
+	 * HLS is preferred whenever the feed offers it, since it adapts to the
+	 * viewer's connection. A direct source (the main enclosure if it's
+	 * video, or a non-HLS `video/*` alternate enclosure) is then the
+	 * fallback: hls.js fetches the stream itself, which fails on hosts that
+	 * don't send CORS headers, while a plain <video src> always works.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return array {
 	 *     @type array|null $direct  ['url','type'] for a directly playable video, or null.
-	 *     @type string     $hls_url HLS (.m3u8) URL, or '' if none / not needed.
+	 *     @type string     $hls_url HLS (.m3u8) URL, or '' if none.
 	 * }
 	 */
 	private static function resolve_video( $post_id ) {
@@ -150,12 +146,6 @@ class Renderer {
 			if ( ! $direct && 0 === strpos( (string) $type, 'video/' ) ) {
 				$direct = array( 'url' => $url, 'type' => $type );
 			}
-		}
-
-		// HLS is only actually used (and only then does hls.js need loading)
-		// when there's no direct alternative.
-		if ( $direct ) {
-			$hls_url = '';
 		}
 
 		return array(
@@ -293,6 +283,7 @@ class Renderer {
 					<div class="powerpush-episode__panel" data-powerpush-panel="video" <?php echo $shared_player ? 'data-powerpush-shared="1"' : ''; ?>>
 						<?php if ( $hls_url ) : ?>
 							<video class="powerpush-episode__video" controls preload="none" data-hls-src="<?php echo esc_url( $hls_url ); ?>"
+								<?php if ( $video_src ) : ?>data-fallback-src="<?php echo esc_url( $video_src ); ?>"<?php endif; ?>
 								<?php if ( $artwork ) : ?>poster="<?php echo esc_url( $artwork ); ?>"<?php endif; ?>>
 							</video>
 						<?php else : ?>
@@ -314,7 +305,7 @@ class Renderer {
 							 */
 							?>
 							<div class="powerpush-episode__audio-ui">
-								<button type="button" class="powerpush-episode__audio-play" aria-label="<?php esc_attr_e( 'Play', 'powerpush' ); ?>">&#9654;</button>
+								<button type="button" class="powerpush-episode__audio-play" aria-label="<?php esc_attr_e( 'Play', 'powerpush' ); ?>"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg></button>
 								<div class="powerpush-episode__audio-progress">
 									<div class="powerpush-episode__audio-progress-fill"></div>
 								</div>

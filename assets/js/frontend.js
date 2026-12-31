@@ -1,12 +1,16 @@
 /**
  * PowerPush front-end player: Watch Video / Listen to Audio toggle, and HLS
- * playback via the native <video> element where supported, falling back to
- * hls.js (loaded only on pages that actually contain an HLS stream — see
- * PowerPush\Renderer::maybe_enqueue_assets()).
+ * playback via hls.js, falling back to the browser's own HLS support or the
+ * feed's direct video file (hls.js is loaded only on pages that actually
+ * contain an HLS stream — see PowerPush\Renderer::maybe_enqueue_assets()).
  */
 /* global Hls */
 ( function () {
 	'use strict';
+
+	// Drawn rather than typed, since text symbols look different in every font.
+	var PLAY_ICON  = '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg>';
+	var PAUSE_ICON = '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg>';
 
 	function initTabs( root ) {
 		var tabs = root.querySelectorAll( '[data-powerpush-tab]' );
@@ -77,7 +81,7 @@
 		}
 
 		function updatePlayButton() {
-			playBtn.innerHTML = video.paused ? '&#9654;' : '&#10074;&#10074;';
+			playBtn.innerHTML = video.paused ? PLAY_ICON : PAUSE_ICON;
 			playBtn.setAttribute( 'aria-label', video.paused ? 'Play' : 'Pause' );
 		}
 
@@ -119,33 +123,102 @@
 		updatePlayButton();
 	}
 
-	function initHls( root ) {
-		var videos = root.querySelectorAll( 'video[data-hls-src]' );
+	/**
+	 * Set up HLS playback for one <video>, trying in turn: hls.js, the
+	 * browser's own HLS support, the feed's direct video file (if it has
+	 * one), and finally a message.
+	 *
+	 * hls.js goes first because some browsers claim to support HLS and then
+	 * can't play it. If hls.js itself fails, the direct file is the safest
+	 * bet, so native HLS is only tried when there isn't one.
+	 *
+	 * @param {Element} video The <video data-hls-src> element.
+	 */
+	function initHlsVideo( video ) {
+		var hlsSrc    = video.getAttribute( 'data-hls-src' );
+		var directSrc = video.getAttribute( 'data-fallback-src' );
 
-		videos.forEach( function ( video ) {
-			var src = video.getAttribute( 'data-hls-src' );
-			if ( ! src ) {
-				return;
+		// Swap the source, carrying on from the same place.
+		function useSource( src, state, onError ) {
+			video.addEventListener( 'error', onError, { once: true } );
+			video.src = src;
+			if ( state.time ) {
+				video.addEventListener( 'loadedmetadata', function () {
+					video.currentTime = state.time;
+				}, { once: true } );
 			}
-
-			if ( video.canPlayType( 'application/vnd.apple.mpegurl' ) ) {
-				// Native HLS support (e.g. Safari).
-				video.src = src;
-				return;
+			if ( state.playing ) {
+				var started = video.play();
+				if ( started ) {
+					started.catch( function () {} ); // The error event handles failures.
+				}
 			}
+		}
 
-			if ( 'undefined' !== typeof Hls && Hls.isSupported() ) {
-				var hls = new Hls();
-				hls.loadSource( src );
-				hls.attachMedia( video );
-				return;
-			}
+		function currentState() {
+			return { time: video.currentTime, playing: ! video.paused };
+		}
 
+		function showNotice() {
 			var notice = document.createElement( 'p' );
 			notice.className = 'powerpush-episode__hls-unsupported';
 			notice.textContent = 'Your browser cannot play this video stream.';
 			video.insertAdjacentElement( 'afterend', notice );
+		}
+
+		function useDirect( state ) {
+			if ( directSrc ) {
+				useSource( directSrc, state, showNotice );
+			} else {
+				showNotice();
+			}
+		}
+
+		function useNative( state ) {
+			if ( video.canPlayType( 'application/vnd.apple.mpegurl' ) ) {
+				// Browsers may report a failed video as paused, so remember
+				// that the viewer pressed play.
+				var pressedPlay = state.playing;
+				video.addEventListener( 'play', function () {
+					pressedPlay = true;
+				}, { once: true } );
+				useSource( hlsSrc, state, function () {
+					useDirect( { time: video.currentTime, playing: pressedPlay } );
+				} );
+			} else {
+				useDirect( state );
+			}
+		}
+
+		if ( 'undefined' === typeof Hls || ! Hls.isSupported() ) {
+			useNative( currentState() );
+			return;
+		}
+
+		// Only the small playlist is fetched up front; the video itself
+		// waits until someone presses play.
+		var hls = new Hls( { autoStartLoad: false } );
+		hls.on( Hls.Events.ERROR, function ( event, data ) {
+			if ( ! data.fatal ) {
+				return;
+			}
+			var state = currentState();
+			hls.destroy();
+			if ( directSrc ) {
+				useDirect( state );
+			} else {
+				useNative( state );
+			}
 		} );
+		video.addEventListener( 'play', function () {
+			hls.startLoad();
+		}, { once: true } );
+		hls.loadSource( hlsSrc );
+		hls.attachMedia( video );
+	}
+
+	function initHls( root ) {
+		root.querySelectorAll( 'video[data-hls-src]' ).forEach( initHlsVideo );
 	}
 
 	document.addEventListener( 'DOMContentLoaded', function () {

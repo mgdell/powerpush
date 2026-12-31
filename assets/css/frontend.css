@@ -126,8 +126,10 @@
 	background: #fff;
 	color: #1d2327;
 	cursor: pointer;
-	font-size: 0.8em;
-	line-height: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
 }
 
 .powerpush-episode__audio-progress {

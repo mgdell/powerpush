@@ -132,7 +132,7 @@ Then in WP Admin: **Plugins → Add New → Upload Plugin**, choose `powerpush.z
 - [ ] Sync Now imports the `podcast:alternateEnclosure` / `podcast:source` data into `_powerpush_alt_enclosures`.
 - [ ] Front end shows a **Watch Video / Listen to Audio** toggle when both an audio enclosure and an HLS (or direct video) alternate are present.
 - [ ] hls.js is only requested on pages containing that episode (check your browser's network tab on a non-episode page — it should not load).
-- [ ] The HLS video plays back (natively in Safari, via hls.js elsewhere).
+- [ ] The HLS video plays back, and falls back to the direct video file (if the feed has one) when the stream can't be played.
 - [ ] Transcript and/or chapters links appear when the feed provides them.
 - [ ] Running Sync Now a second time creates 0 new posts and reports the unchanged episode as skipped.
 
@@ -191,6 +191,9 @@ Your edits stay until the next sync updates that post again — unless you check
 * Rename the plugin from Pod2WP to PowerPush, including its folder, shortcode (`[powerpush_episode]`), settings and stored episode data. A one-time upgrade moves existing sites over, and the old shortcode still works. Custom CSS aimed at `.pod2wp-…` classes needs to use `.powerpush-…` instead.
 * Add an optional, per-show PowerPress integration (off by default): syncing also fills in PowerPress's episode fields, so its podcast feed carries the imported episodes with their original GUIDs. Alternate enclosures such as HLS video have their own switch.
 * Skip episodes that PowerPress's own RSS importer already brought in, and existing posts on a site whose domain has since changed, instead of importing duplicates.
+* Fix: the audio player's play and pause icons look the same in every font.
+* Play HLS instead of the direct video file when the feed has both, so video adapts to the viewer's connection. The direct file is the automatic fallback. No video is downloaded until someone presses play.
+* Fix: HLS-only video no longer fails to start in browsers that claim to support HLS but can't play the stream.
 * Fix: two episodes whose GUIDs differ only by upper/lower case are no longer treated as the same episode, which let one overwrite the other.
 
 = 0.8.0 =
